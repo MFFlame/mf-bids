@@ -15,10 +15,10 @@ export function loadRecipes(): CraftRecipe[] {
     list.push({ itemId: g.item_id, count: g.count });
     byRecipe.set(g.recipe_id, list);
   }
-  type Row = { id: number; name: string; item_id: number; profession: string; makes: number; plan_item_id: number | null; requires: string; learn: string | null; unavailable_reason: string | null };
+  type Row = { id: number; name: string; item_id: number; profession: string; makes: number; plan_item_id: number | null; requires: string; learn: string | null; unavailable_reason: string | null; skill: number | null; skill_about: number; trainer: number };
   cache = db.all<Row>("SELECT * FROM recipes").map((r) => ({
     id: r.id, name: r.name, itemId: r.item_id, profession: r.profession, makes: r.makes, planItemId: r.plan_item_id, requires: json<string[]>(r.requires) ?? [], learn: r.learn,
-    unavailable: r.unavailable_reason, reagents: byRecipe.get(r.id) ?? [],
+    unavailable: r.unavailable_reason, skill: r.skill, skillAbout: !!r.skill_about, trainer: !!r.trainer, reagents: byRecipe.get(r.id) ?? [],
   }));
   return cache;
 }

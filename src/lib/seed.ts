@@ -21,7 +21,7 @@ type CatalogItem = {
 type Catalog = {
   items: CatalogItem[];
   sources: { item: number; kind: string; name?: string; location?: string; chance?: number; side?: string; note?: string; price?: number; ref?: number }[];
-  recipes: { id: number; name: string; item: number; profession: string; makes: number; plan?: number; requires?: string[]; learn?: string; gone?: string; reagents: [number, number][] }[];
+  recipes: { id: number; name: string; item: number; profession: string; makes: number; plan?: number; requires?: string[]; learn?: string; gone?: string; skill?: number; about?: boolean; trainer?: boolean; reagents: [number, number][] }[];
 };
 const text = (v: unknown): Json => (v == null ? null : JSON.stringify(v));
 
@@ -46,8 +46,8 @@ export function seedCatalog() {
       db.run("INSERT INTO item_sources (item_id, kind, name, location, chance, side, note, price, ref_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", s.item, s.kind, s.name, s.location, s.chance, s.side, s.note, s.price, s.ref);
     db.run("DELETE FROM recipes");
     for (const r of c.recipes) {
-      db.run("INSERT INTO recipes (id, name, item_id, profession, makes, plan_item_id, requires, learn, unavailable_reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        r.id, r.name, r.item, r.profession, r.makes, r.plan, JSON.stringify(r.requires ?? []), r.learn, r.gone);
+      db.run("INSERT INTO recipes (id, name, item_id, profession, makes, plan_item_id, requires, learn, unavailable_reason, skill, skill_about, trainer) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        r.id, r.name, r.item, r.profession, r.makes, r.plan, JSON.stringify(r.requires ?? []), r.learn, r.gone, r.skill, !!r.about, !!r.trainer);
       for (const [item, count] of r.reagents)
         db.run("INSERT INTO recipe_reagents (recipe_id, item_id, count) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET count = count + excluded.count", r.id, item, count);
     }

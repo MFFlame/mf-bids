@@ -91,7 +91,7 @@ describe("craft or buy", () => {
     id, name: `#${id}`, quality: "COMMON", iconId: null, vendorSell: null, vendorBuy: null, market, minBuyout: market, quantity: 100, historyDays: 7, avg7: market, ...extra,
   });
   const recipe = (id: number, itemId: number, reagents: [number, number][], makes = 1): CraftRecipe => ({
-    id, name: `r${id}`, itemId, profession: "Alchemy", makes, planItemId: null, requires: [], learn: null, unavailable: null, reagents: reagents.map(([itemId, count]) => ({ itemId, count })),
+    id, name: `r${id}`, itemId, profession: "Alchemy", makes, planItemId: null, requires: [], learn: null, unavailable: null, skill: null, skillAbout: false, trainer: false, reagents: reagents.map(([itemId, count]) => ({ itemId, count })),
   });
   const map = (...list: CraftItem[]) => new Map(list.map((i) => [i.id, i]));
 

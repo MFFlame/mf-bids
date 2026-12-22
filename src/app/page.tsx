@@ -16,6 +16,7 @@ export default function CraftingForProfit() {
   const [ready, setReady] = useState(false);
   const [mine, setMine] = useState(true);
   const q = useSettled(text);
+  const knows = !!character && (!!character.recipes.length || !!Object.keys(character.skills).length);
 
   // The profession is remembered for next time.
   useEffect(() => {
@@ -42,11 +43,11 @@ export default function CraftingForProfit() {
         <ProfessionButtons value={profession} options={character?.professions ?? filters.professions} onChange={setProfession} />
         <div className="flex flex-wrap items-center gap-3">
           <input type="search" aria-label="Search crafts" className="field grow sm:max-w-96" placeholder="Search for a craft" value={text} onChange={(e) => setText(e.target.value)} />
-          {!!character?.recipes.length && <Check label="Only recipes I have" checked={mine} onChange={setMine} title="Professions without ticked recipes always show all their crafts" />}
+          {knows && <Check label="Only recipes I have" checked={mine} onChange={setMine} title="Trainer recipes up to your skill, and the ones you ticked" />}
           {(profession || text) && <button type="button" className="btn" onClick={() => { setProfession(""); setText(""); }}>Clear all</button>}
         </div>
       </div>
-      {ready && <CraftList key={profession} profession={profession} q={q} ticked={mine && !!character?.recipes.length} />}
+      {ready && <CraftList key={profession} profession={profession} q={q} ticked={mine && knows} />}
     </div>
   );
 }

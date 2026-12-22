@@ -107,4 +107,12 @@ export const migrations: string[] = [
     upgrades INTEGER NOT NULL DEFAULT 1, stats TEXT NOT NULL DEFAULT '[]', recipes TEXT NOT NULL DEFAULT '[]'
   );
   `,
+  `
+  -- The profession skill a recipe needs. skill_about: only roughly known. trainer: any trainer teaches it, or it is known from the start.
+  ALTER TABLE recipes ADD COLUMN skill INTEGER;
+  ALTER TABLE recipes ADD COLUMN skill_about INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE recipes ADD COLUMN trainer INTEGER NOT NULL DEFAULT 0;
+  -- {"Alchemy": 225}. Characters from version 1.4.0 have none until they are saved again.
+  ALTER TABLE characters ADD COLUMN skills TEXT NOT NULL DEFAULT '{}';
+  `,
 ];

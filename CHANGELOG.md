@@ -2,6 +2,12 @@
 
 The newest version goes on top. The part for a version is what friends see under "What's new" in the app.
 
+## 1.5.0
+
+- Setting up a character is much shorter: fill in your skill level for each profession, and the recipes from the trainer are added for you. They keep up when you raise the level.
+- MF Bids suggests a few other recipes worth adding: the ones that earn or sell the most and that you can use at your skill.
+- The full list of recipes is still there, behind "See all recipes in the game".
+
 ## 1.4.0
 
 - Add your characters with the new "Add a character" button at the top: name, class, level and professions.

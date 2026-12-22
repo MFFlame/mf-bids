@@ -218,6 +218,33 @@ describe("characters", () => {
     expect((await call(list(), "/api/characters")).body.characters).toEqual([]);
     expect((await call(import("@/app/api/margins/route"), `/api/margins?character=${c.id}`)).status).toBe(404);
   });
+  it("adds trainer recipes up to the skill level, and suggests a few others", async () => {
+    const recipes = async (q: string) => (await call(import("@/app/api/recipes/route"), `/api/recipes?house=${SAMPLE_HOUSE}&${q}`)).body;
+    const all = (await recipes("profession=Alchemy")).recipes;
+    const known = new Map<string, Any>(all.map((r: Any) => [r.name, r]));
+    expect(known.get("Greater Mana Potion")).toMatchObject({ skill: 205, trainer: true });
+    expect(known.get("Flask of the Titans")).toMatchObject({ skill: 300, trainer: false });
+
+    for (const skill of [150, 300]) {
+      const { body: c } = await call(list(), "/api/characters", json("POST", { ...base, professions: ["Alchemy"], skills: { Alchemy: skill, Tailoring: 5 } }));
+      expect(c.skills).toEqual({ Alchemy: skill });
+      const names = (await margins(`character=${c.id}&ticked=1`)).map((m: Any) => m.recipe.name);
+      const reach = (await margins(`character=${c.id}`)).map((m: Any) => m.recipe.name).filter((n: string) => known.get(n).trainer && known.get(n).skill <= skill);
+      expect(names.sort()).toEqual(reach.sort());
+      await call(one(), "/x", { method: "DELETE" }, c.id);
+    }
+
+    const { suggestions } = await recipes("profession=Alchemy&skill=300");
+    expect(suggestions.length).toBeGreaterThan(0);
+    expect(suggestions.length).toBeLessThanOrEqual(12);
+    const byKey = new Map<string, Any>(all.map((r: Any) => [r.key, r]));
+    for (const s of suggestions) {
+      expect(byKey.get(s.key).trainer).toBe(false);
+      expect(s.profit).toBeGreaterThan(0);
+    }
+    for (const s of (await recipes("profession=Alchemy&skill=120")).suggestions) expect(byKey.get(s.key).skill).toBeLessThanOrEqual(120);
+    expect((await call(import("@/app/api/recipes/route"), "/api/recipes?profession=Alchemy&skill=301")).status).toBe(400);
+  });
   it("refuses a bad name, class or level", async () => {
     for (const bad of [{ name: " " }, { cls: "Monk" }, { level: 61 }, { level: 0 }]) expect((await call(list(), "/api/characters", json("POST", { ...base, ...bad }))).status).toBe(400);
   });

@@ -3,9 +3,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { ClassButtons, ProfessionButtons } from "@/components/filters";
 import { homeOf, useApp } from "@/components/shell";
-import { api, Check, Icon, Status, useApi } from "@/components/ui";
-import type { Character, RecipeChoice } from "@/lib/characters";
-import { CLASS_STATS, RESIST, STATS, type ClassName } from "@/lib/gear";
+import { api, Check, Icon, Money, params, Status, useApi, useSettled } from "@/components/ui";
+import type { Character, RecipeChoice, Suggestion } from "@/lib/characters";
+import { perDayText } from "@/lib/demand";
+import { CLASS_STATS, MAX_SKILL, RESIST, STATS, type ClassName } from "@/lib/gear";
 
 /** Add a character, or change the one in ?id=. */
 export default function CharacterPage() {
@@ -23,6 +24,7 @@ function CharacterForm({ old }: { old?: Character }) {
   const [cls, setCls] = useState<ClassName | "">(old?.cls ?? "");
   const [level, setLevel] = useState(String(old?.level ?? 60));
   const [professions, setProfessions] = useState(old?.professions ?? []);
+  const [skills, setSkills] = useState<Record<string, string>>(Object.fromEntries(Object.entries(old?.skills ?? {}).map(([p, n]) => [p, String(n)])));
   const [upgrades, setUpgrades] = useState(old?.upgrades ?? true);
   const [stats, setStats] = useState(old?.stats ?? []);
   const [recipes, setRecipes] = useState<ReadonlySet<string>>(new Set(old?.recipes));
@@ -44,8 +46,10 @@ function CharacterForm({ old }: { old?: Character }) {
     if (!name.trim()) return setError("Give the character a name.");
     if (!cls) return setError("Pick a class.");
     if (!Number.isInteger(lvl) || lvl < 1 || lvl > 60) return setError("The level must be a whole number from 1 to 60.");
+    const unclear = professions.find((p) => !skillOf(skills[p]));
+    if (unclear) return setError(`Fill in the ${unclear} skill level: a whole number from 1 to ${MAX_SKILL}.`);
     void run(async () => {
-      const c = await api<Character>(old ? `/api/characters/${old.id}` : "/api/characters", old ? "PUT" : "POST", { name, cls, level: lvl, professions, upgrades, stats, recipes: [...recipes] });
+      const c = await api<Character>(old ? `/api/characters/${old.id}` : "/api/characters", old ? "PUT" : "POST", { name, cls, level: lvl, professions, skills: Object.fromEntries(professions.map((p) => [p, skillOf(skills[p])])), upgrades, stats, recipes: [...recipes] });
       await saveCharacters(c.id);
       router.push(homeOf(c));
     });
@@ -89,12 +93,16 @@ function CharacterForm({ old }: { old?: Character }) {
         <ProfessionButtons value={professions} options={filters.professions} onChange={(p) => setProfessions((l) => (l.includes(p) ? l.filter((x) => x !== p) : [...l, p].sort()))} />
       </section>
 
-      {!!professions.length && (
-        <section className="panel space-y-3 p-4">
-          <Heading title="Recipes you have (optional)">Tick the ones this character can make. If you tick none for a profession, you see all of its crafts.</Heading>
-          <RecipePicker professions={professions} ticked={recipes} onChange={setRecipes} />
-        </section>
-      )}
+      {professions.map((p) => (
+        <ProfessionCard
+          key={p} profession={p} skill={skills[p] ?? ""} onSkill={(v) => setSkills((l) => ({ ...l, [p]: v }))} ticked={recipes}
+          onChange={(keys, on) => setRecipes((l) => {
+            const next = new Set(l);
+            for (const k of keys) if (on) next.add(k); else next.delete(k);
+            return next;
+          })}
+        />
+      ))}
 
       <section className="panel space-y-3 p-4">
         <Heading title="Gear upgrades (optional)" />
@@ -117,52 +125,91 @@ function CharacterForm({ old }: { old?: Character }) {
   );
 }
 
-function RecipePicker({ professions, ticked, onChange }: { professions: string[]; ticked: ReadonlySet<string>; onChange: (v: ReadonlySet<string>) => void }) {
-  const [picked, setPicked] = useState(professions[0]);
+/** One profession: its skill level, what that brings, a few recipes worth adding, and all the others on request. */
+function ProfessionCard({ profession, skill, onSkill, ticked, onChange }: { profession: string; skill: string; onSkill: (v: string) => void; ticked: ReadonlySet<string>; onChange: (keys: string[], on: boolean) => void }) {
+  const { house } = useApp();
+  const [all, setAll] = useState(false);
   const [text, setText] = useState("");
-  const profession = professions.includes(picked) ? picked : professions[0];
-  const { data, error, loading } = useApi<{ recipes: RecipeChoice[] }>(`/api/recipes?profession=${encodeURIComponent(profession)}`);
-  const count = (p: string) => [...ticked].filter((k) => k.startsWith(`${p}|`)).length;
+  const level = skillOf(skill);
+  const settled = useSettled(level, 350);
+  const { data, error, loading } = useApi<{ recipes: RecipeChoice[]; suggestions: Suggestion[]; watched: number }>(house && `/api/recipes?${params({ profession, house: house.id, skill: settled })}`);
+  const recipes = data?.recipes ?? [];
+  const byKey = new Map(recipes.map((r) => [r.key, r]));
+  const fromTrainer = (r: RecipeChoice) => !!level && r.trainer && r.skill != null && r.skill <= level;
+  const added = recipes.filter(fromTrainer).length;
+  const suggested = level && level === settled ? (data?.suggestions ?? []).flatMap((s) => (byKey.has(s.key) ? [{ ...s, r: byKey.get(s.key)! }] : [])) : [];
+  const mine = recipes.filter((r) => ticked.has(r.key) && !fromTrainer(r)).length;
   const q = text.trim().toLowerCase();
-  // While another profession loads, the old list is still here.
-  const all = data?.recipes[0]?.key.startsWith(`${profession}|`) ? data.recipes : undefined;
-  const shown = all?.filter((r) => r.name.toLowerCase().includes(q)) ?? [];
-  const set = (keys: string[], on: boolean) => {
-    const next = new Set(ticked);
-    for (const k of keys) if (on) next.add(k); else next.delete(k);
-    onChange(next);
-  };
+  const shown = recipes.filter((r) => r.name.toLowerCase().includes(q));
   return (
-    <>
-      <div role="group" aria-label="Recipes of" className="flex flex-wrap gap-1.5">
-        {professions.map((p) => <button key={p} type="button" className="btn" aria-pressed={p === profession} onClick={() => { setPicked(p); setText(""); }}>{p}: {count(p) ? `${count(p)} ticked` : "all"}</button>)}
+    <section className="panel space-y-4 p-4" aria-label={profession}>
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+        <div>
+          <h2 className="heading text-lg">{profession}</h2>
+          <label className="mt-1 block font-semibold">
+            Skill level (1 to {MAX_SKILL})
+            <input type="number" min={1} max={MAX_SKILL} className="field mt-1.5 block w-28 font-normal" value={skill} onChange={(e) => onSkill(e.target.value)} />
+          </label>
+        </div>
+        {!error && !!data && (
+          <p className="pb-2 text-soft">
+            {level ? <><span className="text-good">{added} trainer {added === 1 ? "recipe" : "recipes"} added for you.</span>{mine > 0 && ` Plus ${mine} you ticked.`}</> : "Fill in the skill level, and the recipes from the trainer are added for you."}
+          </p>
+        )}
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <input
-          type="search" aria-label={`Search ${profession} recipes`} className="field grow sm:max-w-80" placeholder={`Search ${profession} recipes`} value={text} onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
-        />
-        <button type="button" className="btn" disabled={!shown.length} onClick={() => set(shown.map((r) => r.key), true)}>Tick all shown</button>
-        <button type="button" className="btn" disabled={!shown.some((r) => ticked.has(r.key))} onClick={() => set(shown.map((r) => r.key), false)}>Untick all shown</button>
-      </div>
-      <Status error={error} loading={!all && loading} empty={!shown.length}>No recipe has that name.</Status>
-      {!!shown.length && !error && (
-        <ul aria-label={`${profession} recipes`} className="grid max-h-96 gap-x-4 overflow-y-auto rounded border border-line p-2 sm:grid-cols-2 lg:grid-cols-3">
-          {shown.map((r) => (
-            <li key={r.key}>
-              <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded px-2 py-1 hover:bg-raised" title={r.learn ?? undefined}>
-                <input type="checkbox" className="size-4 shrink-0 accent-gold" checked={ticked.has(r.key)} onChange={(e) => set([r.key], e.target.checked)} />
-                <Icon id={r.itemId} iconId={r.iconId} size={28} />
-                <span className="min-w-0">
-                  <span className={`q-${r.quality}`}>{r.name}</span>
-                  {r.skill && <span className="block text-xs text-soft">needs skill {r.skill}</span>}
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
+      <Status error={error} loading={!data && loading} />
+      {!!level && !!data && !error && (
+        <div className="space-y-2">
+          <div>
+            <h3 className="font-semibold">Worth adding, if you have them (optional)</h3>
+            <p className="text-xs text-soft">Recipes you can use at this skill that no trainer teaches. They earn or sell the most on your auction house right now.</p>
+          </div>
+          {suggested.length ? (
+            <ul aria-label={`Suggested ${profession} recipes`} className={GRID}>
+              {suggested.map(({ r, why, profit, sold }) => (
+                <RecipeRow key={r.key} r={r} checked={ticked.has(r.key)} onChange={(on) => onChange([r.key], on)}>
+                  {why === "profit" ? <><Money value={profit} sign /> profit</> : <>popular, about {perDayText(sold ?? 0)} sold a day</>}
+                </RecipeRow>
+              ))}
+            </ul>
+          ) : <p className="text-soft">{loading || level !== settled ? "Loading..." : "None stand out at this skill right now."}</p>}
+        </div>
       )}
-    </>
+      <button type="button" className="btn" aria-expanded={all} disabled={!recipes.length} onClick={() => setAll(!all)}>{all ? "Hide the full list" : `See all ${profession} recipes in the game`}</button>
+      {all && (
+        <div className="space-y-3">
+          <input
+            type="search" aria-label={`Search ${profession} recipes`} className="field w-full sm:max-w-80" placeholder={`Search ${recipes.length} recipes`} value={text} onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+          />
+          {shown.length ? (
+            <ul aria-label={`All ${profession} recipes`} className={`${GRID} max-h-96 overflow-y-auto rounded border border-line p-2`}>
+              {shown.map((r) => (
+                <RecipeRow key={r.key} r={r} checked={ticked.has(r.key) || fromTrainer(r)} fixed={fromTrainer(r)} onChange={(on) => onChange([r.key], on)}>
+                  {[r.skill && `${r.skillAbout ? "about skill" : "skill"} ${r.skill}`, fromTrainer(r) ? "added for you" : r.trainer && "from a trainer"].filter(Boolean).join(", ")}
+                </RecipeRow>
+              ))}
+            </ul>
+          ) : <p className="text-soft">No recipe has that name.</p>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+const GRID = "grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3";
+/** A whole number from 1 to the highest skill, or null. */
+const skillOf = (v: string | undefined) => (/^\d+$/.test(v ?? "") && Number(v) >= 1 && Number(v) <= MAX_SKILL ? Number(v) : null);
+
+function RecipeRow({ r, checked, fixed, onChange, children }: { r: RecipeChoice; checked: boolean; fixed?: boolean; onChange: (on: boolean) => void; children: ReactNode }) {
+  return (
+    <li>
+      <label className={`flex min-h-11 items-center gap-2 rounded px-2 py-1 ${fixed ? "cursor-not-allowed" : "cursor-pointer hover:bg-raised"}`} title={r.learn ?? undefined}>
+        <input type="checkbox" className="size-4 shrink-0 accent-gold" checked={checked} disabled={fixed} onChange={(e) => onChange(e.target.checked)} />
+        <Icon id={r.itemId} iconId={r.iconId} size={28} />
+        <span className="min-w-0"><span className={`q-${r.quality}`}>{r.name}</span><span className="block text-xs text-soft">{children}</span></span>
+      </label>
+    </li>
   );
 }
 

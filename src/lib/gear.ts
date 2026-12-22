@@ -2,6 +2,9 @@
 export const CLASSES = ["Warrior", "Paladin", "Hunter", "Rogue", "Priest", "Shaman", "Mage", "Warlock", "Druid"] as const;
 export type ClassName = (typeof CLASSES)[number];
 
+/** The highest profession skill. */
+export const MAX_SKILL = 300;
+
 export const BODY_SLOTS = ["Head", "Shoulders", "Chest", "Wrists", "Hands", "Waist", "Legs", "Feet"];
 export const SLOTS = ["Head", "Neck", "Shoulders", "Back", "Chest", "Wrists", "Hands", "Waist", "Legs", "Feet", "Ring", "Trinket", "Weapon", "Off hand", "Ranged"] as const;
 

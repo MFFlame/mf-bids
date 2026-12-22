@@ -36,7 +36,7 @@ export function CraftList({ profession, q, ticked = false }: { profession: strin
           <Check label="Hide shaky prices" checked={reliable} onChange={setReliable} title="Hides crafts with under 3 for sale, or whose price just doubled" />
         </div>
       </div>
-      <div className="px-4"><Status error={error} loading={!data && loading} empty={!data?.margins.length}>{ticked ? "None of your ticked recipes makes a profit right now. Untick \"Only recipes I have\" to see what else your professions can make." : "No craft makes a profit with these choices right now."}</Status></div>
+      <div className="px-4"><Status error={error} loading={!data && loading} empty={!data?.margins.length}>{ticked ? "None of your recipes makes a profit right now. Untick \"Only recipes I have\" to see what else your professions can make." : "No craft makes a profit with these choices right now."}</Status></div>
       {!!data?.margins.length && !error && (
         <div className={`relative overflow-x-auto ${loading ? "opacity-60" : ""}`}>
           <table className="list">

@@ -1,7 +1,7 @@
 {
   "name": "mf-bids",
   "productName": "MF Bids",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Auction house prices, history and crafting profit for World of Warcraft Forever",
   "author": "MFFlame",
   "private": true,

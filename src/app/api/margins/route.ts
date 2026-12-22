@@ -15,7 +15,7 @@ const schema = z.object({
   sort: z.enum(["profit", "margin", "change", "sold", "daily"]).optional(),
   limit: z.coerce.number().int().min(1).max(500).optional(),
   all: flag.optional(),
-  /** Only what this character can craft; ticked leaves out recipes it does not have. */
+  /** Only what this character can craft; ticked leaves out the recipes it does not know. */
   character: idSchema.optional(),
   ticked: flag.optional(),
 });

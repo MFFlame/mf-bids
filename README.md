@@ -31,7 +31,7 @@ electron/            the window, updates and the bridge to the page
 addon/ForeverScanner the game addon
 data/                the bundled items, recipes, icons and demo prices
 scripts/             packing, release notes, moving data from version 0.1
-tools/catalog/       rebuilds the item catalog (needs Python): collect.py gets the data, export.py writes the files
+tools/catalog/       rebuilds the item catalog (needs Python): collect.py gets the data, skills.py the recipe skill levels, export.py writes the files
 src/db/              SQLite: opening it and its migrations
 src/lib/adapters/    feeds (Blizzard, demo), file readers (CSV, JSON, Lua, addons), item databases
 src/lib/ingest.ts    saves scans, averages, flags, alerts, hourly prices
@@ -113,4 +113,4 @@ Every scan is kept for 8 days, then one per 6 hours up to 35 days, then each day
 
 ## Credits
 
-Item data and tooltips: Wowhead. Prices and icons: Blizzard Entertainment. Recipe sources: Warcraft Wiki (CC BY-SA) and wow-professions.com. Raid loot: Method.gg. Not affiliated with any of them.
+Item data and tooltips: Wowhead. Prices and icons: Blizzard Entertainment. Recipe sources: Warcraft Wiki (CC BY-SA) and wow-professions.com. Raid loot: Method.gg. Recipe skill levels: LibCrafts (MIT, by refaim) and the game tables on wago.tools. Not affiliated with any of them.

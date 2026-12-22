@@ -15,6 +15,7 @@ out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(app.HERE, "..", "..", "
 S = app.load_json(app.SOURCES_PATH)
 D = app.load_json(app.DROPS_PATH)
 R = app.load_json(app.RECIPES_PATH)
+SKILLS = app.load_json(os.path.join(app.HERE, "skills.json"))  # from skills.py
 con = sqlite3.connect("file:" + urllib.parse.quote(app.DB_PATH.replace("\\", "/"), safe="/:") + "?mode=ro", uri=True)
 gone_ids, gone_recipes, gone_bosses = app.gone_items(con, S), S["_gone"]["recipes"], set(S["_gone"]["bosses"])
 facts = app.gear_facts(con, S["_classes"])
@@ -95,7 +96,8 @@ for n, r in enumerate(R, 1):
             add(p, kind, None, None, note=learn)
     recipes.append({"id": n, "name": r["name"], "item": r["item_id"], "profession": r["profession"], "makes": r["makes"], "plan": mine[0][0] if mine else None,
                     "requires": [q.replace("Requires ", "") for q in mine[0][1]["requires"]] if mine else [], "learn": learn,
-                    "gone": gone_recipes.get(str(r["item_id"])), "reagents": [[m["item_id"], m["count"]] for m in r["materials"]]})
+                    "gone": gone_recipes.get(str(r["item_id"])), "reagents": [[m["item_id"], m["count"]] for m in r["materials"]],
+                    **{k: v for k, v in SKILLS.get(f"{r['profession']}|{r['item_id']}|{r['name']}", {}).items() if v}})
 known = {x["id"] for x in items}
 for r in R:  # every item a recipe mentions must exist
     for i, name in [(r["item_id"], r["item_name"]), *((m["item_id"], m["name"]) for m in r["materials"])]:

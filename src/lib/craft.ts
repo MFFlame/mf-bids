@@ -7,13 +7,16 @@ export type CraftItem = {
 };
 export type CraftRecipe = {
   id: number; name: string; itemId: number; profession: string; makes: number; planItemId: number | null; requires: string[]; learn: string | null;
-  unavailable: string | null; reagents: { itemId: number; count: number }[];
+  unavailable: string | null;
+  /** Profession skill needed. skillAbout: only roughly known. trainer: any trainer teaches it, or it is known from the start. */
+  skill: number | null; skillAbout: boolean; trainer: boolean;
+  reagents: { itemId: number; count: number }[];
 };
 type Via = "ah" | "vendor" | "craft";
 export type UnitCost = { cost: number; via: Via; recipeId?: number };
 
 export type Margin = {
-  recipe: Omit<CraftRecipe, "reagents">;
+  recipe: Omit<CraftRecipe, "reagents" | "skill" | "skillAbout" | "trainer">;
   item: CraftItem;
   reagents: { item: CraftItem; count: number; unit: number | null; total: number | null; via: Via | null }[];
   missing: string[];
