@@ -16,7 +16,9 @@ const none: Filters = { categories: [], slots: [], professions: [], classes: [],
 const Ctx = createContext<App>({ house: null, houses: [], filters: none, openItem: () => {}, version: 0, changed: () => {} });
 export const useApp = () => useContext(Ctx);
 
-const NAV = [["/", "Dashboard"], ["/items", "Items & prices"], ["/crafting", "Crafting"], ["/upgrades", "Upgrades"],["/watchlists", "Watchlists"], ["/data", "Scans"], ["/settings", "Settings"]] as const;
+/** Flipping for Profit joins these once its numbers can be trusted. */
+const MAIN = [["/", "Crafting for Profit"], ["/upgrades", "Class Upgrades"]] as const;
+const MORE = [["/items", "Items & prices"], ["/watchlists", "Watchlists"], ["/data", "Scans"], ["/settings", "Settings"]] as const;
 
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
@@ -77,15 +79,16 @@ export function Shell({ children }: { children: ReactNode }) {
   const app = useMemo<App>(() => ({ house, houses, filters, openItem: setItem, version, changed }), [house, houses, filters, setItem, version, changed]);
   const shown = Number(search.get("item")) || null;
 
+  const isOn = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   return (
     <Ctx value={app}>
       <UpdateBanner />
       <header className="border-b border-trim bg-panel">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
           <Link href="/" className="heading text-2xl">MF Bids</Link>
-          <nav aria-label="Main" className="flex flex-wrap gap-1">
-            {NAV.map(([href, name]) => {
-              const on = href === "/" ? path === "/" : path.startsWith(href);
+          <nav aria-label="More" className="flex flex-wrap gap-1">
+            {MORE.map(([href, name]) => {
+              const on = isOn(href);
               return (
                 <Link key={href} href={href} aria-current={on ? "page" : undefined} className={`rounded px-3 py-1.5 hover:text-gold ${on ? "bg-raised text-gold" : ""}`}>
                   {name}
@@ -108,6 +111,11 @@ export function Shell({ children }: { children: ReactNode }) {
             </select>
           </label>
         </div>
+        <nav aria-label="Main" className="mx-auto flex max-w-7xl flex-wrap gap-2 px-4">
+          {MAIN.map(([href, name]) => (
+            <Link key={href} href={href} aria-current={isOn(href) ? "page" : undefined} className={`heading rounded-t border border-b-0 px-5 py-2.5 text-lg max-sm:px-3 max-sm:text-base ${isOn(href) ? "border-trim bg-raised" : "border-line opacity-70 hover:opacity-100"}`}>{name}</Link>
+          ))}
+        </nav>
       </header>
       {house?.isSample && <p className="bg-[#3a2c10] px-4 py-2 text-center">These are demo prices. They are made up, so do not trade on them.</p>}
       <main className="mx-auto max-w-7xl px-4 py-5">

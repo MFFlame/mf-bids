@@ -48,13 +48,13 @@ tests/
 | Address | What it gives |
 | --- | --- |
 | `GET /api/houses` | Auction houses and filter choices. `POST` adds one |
-| `GET /api/items` | Search: `q` (name, number or Wowhead link), `category`, `slot`, `class`, `quality`, `flag` (deal, flip, vendor), `listed`, `sort`, `dir`, `page`, `size` |
+| `GET /api/items` | Search: `q` (name, number or Wowhead link), `category`, `slot`, `class`, `profession`, `kind` (crafted, materials, recipes), `quality`, `flag` (deal, flip, vendor), `listed`, `sort`, `dir`, `page`, `size` |
 | `GET /api/items/[id]` | Details, prices, sources, craft or buy |
 | `GET /api/items/[id]/history` | Chart data: `range` = 24h, 7d, 30d or all |
 | `POST /api/items/[id]/refresh` | Look the item up on Wowhead |
 | `GET /api/ah/snapshots` | Saved scans. `POST` adds one, as a form with `file`, or JSON with `data` |
 | `POST /api/ah/fetch` | Get live prices now |
-| `GET /api/margins` | Crafts by profit: `profession`, `q`, `craftMaterials`, `reliable`, `minProfit`, `sort`, `limit` |
+| `GET /api/margins` | Crafts by profit: `profession`, `class`, `q`, `craftMaterials`, `reliable`, `minProfit`, `sort`, `limit` |
 | `/api/settings`, `/api/addon`, `/api/import` | Settings, installing the addon, adding older prices |
 | `/api/watchlists`, `/api/watch-items`, `/api/alerts` | Watchlists, targets and alerts |
 

@@ -2,9 +2,11 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import path from "node:path";
 import { dataFolder } from "@/db";
 import { rateLimit } from "../../http";
+import type { Lot } from "../../sales";
 import type { AuctionFeed } from "../types";
 
-type Raw = { item: { id: number }; quantity: number; buyout?: number; unit_price?: number };
+type Raw = { id: number; time_left?: string; item: { id: number }; quantity: number; buyout?: number; unit_price?: number };
+const TIME_LEFT = ["SHORT", "MEDIUM", "LONG", "VERY_LONG"];
 const REGIONS = new Set(["us", "eu", "kr", "tw"]);
 
 /**
@@ -101,16 +103,21 @@ export const blizzard: AuctionFeed = {
     const get = async (tail: string) => {
       const r = await fetch(`${base}${tail}?namespace=dynamic-forever-${region}&locale=en_US`, { headers: auth, signal: AbortSignal.timeout(120000) });
       if (!r.ok) throw new Error(`Blizzard answered ${r.status}.`);
-      return ((await r.json()) as { auctions?: Raw[] }).auctions ?? [];
+      return { made: Date.parse(r.headers.get("last-modified") ?? ""), auctions: ((await r.json()) as { auctions?: Raw[] }).auctions ?? [] };
     };
     const [gear, goods] = await Promise.all([get(""), get("/commodities")]);
-    const all = [...gear, ...goods];
+    const all = [...gear.auctions, ...goods.auctions];
+    const lots: Lot[] = [];
     const listings = all.flatMap((a) => {
       const quantity = a.quantity || 1;
       const unitPrice = a.unit_price ?? (a.buyout ?? 0) / quantity;
-      return unitPrice > 0 ? [{ itemId: a.item.id, unitPrice, quantity }] : [];
+      if (!(unitPrice > 0)) return [];
+      lots.push({ id: a.id, itemId: a.item.id, unitPrice, quantity, left: Math.max(0, TIME_LEFT.indexOf(a.time_left ?? "")) });
+      return [{ itemId: a.item.id, unitPrice, quantity }];
     });
     if (!listings.length) throw new Error("Blizzard sent an empty auction house, so nothing was saved.");
-    return { listings, summaries: [], named: [], skipped: all.length - listings.length, takenAt: new Date() };
+    // The two lists are refreshed together, about once an hour. Without their time, or with half of the pair renewed, sales cannot be counted.
+    const paired = Math.abs(gear.made - goods.made) < 10 * 60_000;
+    return { listings, summaries: [], named: [], skipped: all.length - listings.length, takenAt: new Date(), ...(paired && { lots, lotsAt: new Date(gear.made) }) };
   },
 };

@@ -4,6 +4,7 @@ import type { AuctionData, FeedConfig } from "./adapters/types";
 import { craftAt } from "./craft-data";
 import { enrich } from "./enrich";
 import { flags, summarize, type PriceSummary } from "./metrics";
+import { trackSales } from "./sales";
 import { feesFor } from "./settings";
 
 /** Every scan is kept this long, then one per 6 hours, and after KEEP_POINTS_DAYS only the daily averages. */
@@ -92,6 +93,7 @@ export async function ingest(
     }
     return session.id;
   });
+  if (data.lots && data.lotsAt && complete) trackSales(houseId, data.lots, data.lotsAt.getTime());
   if (opts.refresh !== false) refreshHouse(houseId);
   return { sessionId, items: prices.length, listings, skipped: data.skipped + unknown.length, unknownNames: unknown.slice(0, 20), takenAt: new Date(at).toISOString() };
 }

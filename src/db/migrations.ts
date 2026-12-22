@@ -91,4 +91,13 @@ export const migrations: string[] = [
   -- Addon files the watcher has dealt with, so the same scan is not read twice.
   CREATE TABLE watched_files (path TEXT PRIMARY KEY, mtime INTEGER NOT NULL, size INTEGER NOT NULL, hash TEXT, read_at INTEGER NOT NULL, result TEXT NOT NULL, ok INTEGER NOT NULL);
   `,
+  `
+  -- Estimated sales, from auctions that disappeared between two scans (see lib/sales.ts).
+  CREATE TABLE last_lots (house_id TEXT PRIMARY KEY REFERENCES auction_houses (id) ON DELETE CASCADE, taken_at INTEGER NOT NULL, lots BLOB NOT NULL);
+  CREATE TABLE sales_watched (house_id TEXT NOT NULL REFERENCES auction_houses (id) ON DELETE CASCADE, day TEXT NOT NULL, hours REAL NOT NULL, PRIMARY KEY (house_id, day)) WITHOUT ROWID;
+  CREATE TABLE sales_daily (
+    house_id TEXT NOT NULL REFERENCES auction_houses (id) ON DELETE CASCADE, day TEXT NOT NULL, item_id INTEGER NOT NULL, sold INTEGER NOT NULL,
+    PRIMARY KEY (house_id, day, item_id)
+  ) WITHOUT ROWID;
+  `,
 ];

@@ -12,6 +12,13 @@ export const ARMOR: Record<ClassName, [string, string]> = {
 };
 export const ARMOR_TYPES = ["Cloth", "Leather", "Mail", "Plate"];
 
+/** SQL and values that pick gear this class would wear: no cloth for a warrior, although the game allows it. `i` is the items table. */
+export const wornBy = (cls: ClassName): [string, string[]] => [
+  `(EXISTS (SELECT 1 FROM json_each(i.classes) WHERE value = ?) AND (i.type IS NULL OR i.slot IS NULL OR i.type NOT IN (${marks(ARMOR_TYPES)}) OR i.slot NOT IN (${marks(BODY_SLOTS)}) OR i.type IN (?, ?)))`,
+  [cls, ...ARMOR_TYPES, ...BODY_SLOTS, ...ARMOR[cls]],
+];
+const marks = (l: readonly string[]) => l.map(() => "?").join(", ");
+
 /** Name, and the sign after the number. The order is the order on screen. */
 export const STATS: Record<string, [string, string?]> = {
   hit: ["Hit", "%"], crit: ["Crit", "%"], str: ["Strength"], agi: ["Agility"], sta: ["Stamina"], int: ["Intellect"], spi: ["Spirit"], ap: ["Attack Power"], rap: ["Ranged Attack Power"],

@@ -2,10 +2,11 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { assets, getDb } from "@/db";
-import { sampleListings } from "./adapters/feeds/mock";
+import { random, sampleListings, samplePrices } from "./adapters/feeds/mock";
 import { clearRecipes } from "./craft-data";
 import { ingest, refreshHouse } from "./ingest";
 import { addWatchlist, watchItem } from "./queries";
+import { hoursWatched } from "./sales";
 import { getValue, setValue } from "./settings";
 
 export const SAMPLE_HOUSE = "sample-horde";
@@ -62,13 +63,21 @@ export function seedCatalog() {
 /** 14 days of made-up scans, one every 4 hours, plus a watchlist to look at. */
 export async function seedSample(days = 14, everyHours = 4) {
   const db = getDb();
-  for (const t of ["scan_sessions", "price_daily", "current_prices"]) db.run(`DELETE FROM ${t} WHERE house_id = ?`, SAMPLE_HOUSE);
+  for (const t of ["scan_sessions", "price_daily", "current_prices", "sales_watched", "sales_daily"]) db.run(`DELETE FROM ${t} WHERE house_id = ?`, SAMPLE_HOUSE);
   const end = Math.floor(Date.now() / 3600_000) * 3600_000;
   const steps = (days * 24) / everyHours;
   for (let i = steps; i >= 0; i--) {
     const takenAt = new Date(end - i * everyHours * 3600_000);
     await ingest(SAMPLE_HOUSE, { listings: sampleListings(takenAt), summaries: [], named: [], skipped: 0 }, { source: "sample", takenAt, refresh: false });
   }
+  db.tx(() => {
+    for (let d = 1; d <= 7; d++) {
+      const day = new Date(end - d * 86400_000).toISOString().slice(0, 10);
+      db.run("INSERT INTO sales_watched (house_id, day, hours) VALUES (?, ?, 24)", SAMPLE_HOUSE, day);
+      for (const [item, , units] of samplePrices())
+        db.run("INSERT INTO sales_daily (house_id, day, item_id, sold) VALUES (?, ?, ?, ?)", SAMPLE_HOUSE, day, item, Math.round(units * random(item)() * (0.5 + random(item * 31 + d)())));
+    }
+  });
   refreshHouse(SAMPLE_HOUSE);
   if (!db.get("SELECT 1 FROM watchlists")) {
     const list = addWatchlist("My watchlist");
@@ -85,7 +94,8 @@ export async function prepareDatabase() {
     seedCatalog();
     setValue("catalog", hash);
   }
-  if (!getValue("sampleLoaded")) {
+  // Demo data from before version 1.2 has no sales in it.
+  if (!getValue("sampleLoaded") || !hoursWatched(SAMPLE_HOUSE)) {
     await seedSample();
     setValue("sampleLoaded", true);
   }

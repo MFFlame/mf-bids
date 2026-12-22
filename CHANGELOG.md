@@ -2,6 +2,21 @@
 
 The newest version goes on top. The part for a version is what friends see under "What's new" in the app.
 
+## 1.3.0
+
+- Two main pages at the top: Crafting for Profit and Class Upgrades.
+- Crafting for Profit: click a profession to see its best crafts, what the materials cost, your profit and how many sell.
+- Items & prices has its own page again, with the class and profession buttons.
+- Click any item you can craft and its recipe is the first thing you see: every material, how many you need and what it costs.
+- Flips are hidden for now, until their numbers can be trusted.
+
+## 1.2.0
+
+- One new Market page takes the place of Dashboard, Items and Crafting. Click a class or a profession to filter everything on it.
+- See the most profitable crafts for a profession when you buy every material: what you pay, what you get and your profit.
+- New: about how many of each item sell per day and per hour, next to how many are for sale. MF Bids works this out from Blizzard's hourly auction lists, so it needs a Blizzard key and at least two scans.
+- Click Materials on a craft to see what to buy.
+
 ## 1.1.0
 
 - New Upgrades page: click your class icon to see gear you can wear and how to get it.

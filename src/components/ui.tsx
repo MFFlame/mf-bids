@@ -83,15 +83,10 @@ export function ItemLink({ item, size = 32, children }: { item: Named; size?: nu
   );
 }
 
-const FLAGS = {
-  deal: ["Deal", "The cheapest one is at least 20% below its 7-day average"],
-  flip: ["Flip", "Buying the cheapest one and reselling it at the usual price should return 15% or more after the cut and deposits"],
-  vendor: ["Vendor flip", "The cheapest one costs less than a vendor pays for it"],
-} as const;
+/** Flips are left unmarked until their numbers can be trusted. */
 export function Flags({ price }: { price: Price | null }) {
-  if (!price) return null;
-  const on = (["flip", "deal", "vendor"] as const).filter((k) => (k === "deal" ? price.isDeal && !price.isFlip : k === "flip" ? price.isFlip : price.isVendorFlip));
-  return <>{on.map((k) => <span key={k} title={FLAGS[k][1]} className="ml-1 rounded border border-good/60 px-1.5 py-0.5 text-xs whitespace-nowrap text-good">{FLAGS[k][0]}</span>)}</>;
+  if (!price?.isDeal) return null;
+  return <span title="The cheapest one is at least 20% below its 7-day average" className="ml-1 rounded border border-good/60 px-1.5 py-0.5 text-xs whitespace-nowrap text-good">Deal</span>;
 }
 
 /** Cheapest price against the 7-day average. Below average is good for a buyer. */

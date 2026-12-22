@@ -1,5 +1,6 @@
 import type { TooltipLine } from "@/db";
 import type { Listing, PriceSummary } from "../metrics";
+import type { Lot } from "../sales";
 
 /** What every auction source produces, wherever it came from. */
 export type AuctionData = {
@@ -11,6 +12,9 @@ export type AuctionData = {
   named: { name: string; unitPrice: number; quantity: number }[];
   takenAt?: Date;
   skipped: number;
+  /** Single auctions with their own numbers, when the source has them, and when the source made the list. Used to estimate sales. */
+  lots?: Lot[];
+  lotsAt?: Date;
 };
 
 export type FeedConfig = Record<string, string | number>;

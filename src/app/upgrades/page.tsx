@@ -51,7 +51,7 @@ export default function Upgrades() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="heading text-2xl">Upgrades</h1>
+        <h1 className="heading text-2xl">Class Upgrades</h1>
         <p className="text-soft">Click your class to see gear it can wear, and how to get it.</p>
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-[21rem_minmax(0,1fr)]">

@@ -3,6 +3,8 @@ import { feeds } from "./adapters/feeds";
 import { computeMargin, unitCosts, type Margin } from "./craft";
 import { craftItems, loadRecipes } from "./craft-data";
 import { checkAlerts, UserError } from "./ingest";
+import { wornBy, type ClassName } from "./gear";
+import { hoursWatched, perDay, salesSince, soldUnits } from "./sales";
 import { feesFor } from "./settings";
 
 const iso = (t: number | null) => (t == null ? null : new Date(t).toISOString());
@@ -49,12 +51,17 @@ const toItem = (r: Row) => ({
 });
 
 export type ItemQuery = {
-  house: string; q?: string; slot?: string; category?: string; quality?: string; cls?: string; flag?: "deal" | "flip" | "vendor"; listed?: boolean;
-  sort?: "name" | "market" | "quantity" | "change" | "flip" | "vendor" | "volatility"; dir?: "asc" | "desc"; page?: number; size?: number;
+  house: string; q?: string; slot?: string; category?: string; quality?: string; cls?: ClassName; profession?: string; kind?: "crafted" | "materials" | "recipes"; flag?: "deal" | "flip" | "vendor"; listed?: boolean;
+  sort?: "name" | "market" | "quantity" | "sold" | "change" | "flip" | "vendor" | "volatility"; dir?: "asc" | "desc"; page?: number; size?: number;
 };
 const SORTS = {
-  name: "lower(i.name)", market: "c.market", quantity: "c.quantity", flip: "c.flip_profit", volatility: "c.volatility", vendor: "i.vendor_sell - c.min_buyout",
+  name: "lower(i.name)", market: "c.market", quantity: "c.quantity", sold: "s.sold", flip: "c.flip_profit", volatility: "c.volatility", vendor: "i.vendor_sell - c.min_buyout",
   change: "1.0 * c.min_buyout / nullif(c.avg_7d, 0)",
+};
+const KINDS = {
+  crafted: "SELECT item_id FROM recipes WHERE profession = ? AND unavailable_reason IS NULL",
+  materials: "SELECT g.item_id FROM recipe_reagents g JOIN recipes r ON r.id = g.recipe_id WHERE r.profession = ? AND r.unavailable_reason IS NULL",
+  recipes: "SELECT plan_item_id FROM recipes WHERE profession = ? AND plan_item_id IS NOT NULL AND unavailable_reason IS NULL",
 };
 const FLAGS = { deal: "c.is_deal = 1", flip: "c.is_flip = 1", vendor: "c.is_vendor_flip = 1" };
 
@@ -77,17 +84,28 @@ export async function searchItems(o: ItemQuery) {
   if (o.slot) add("i.slot = ?", o.slot);
   if (o.category) add("i.category = ?", o.category);
   if (o.quality) add("i.quality = ?", o.quality);
-  if (o.cls) add("EXISTS (SELECT 1 FROM json_each(i.classes) WHERE value = ?)", o.cls);
+  if (o.cls) {
+    const [sql, values] = wornBy(o.cls);
+    // Next to a profession, things every class can use stay: potions, bags, materials.
+    add(o.profession ? `(i.classes IS NULL OR ${sql})` : sql, ...values);
+  }
+  if (o.profession) {
+    const kinds = o.kind ? [KINDS[o.kind]] : Object.values(KINDS);
+    add(`i.id IN (${kinds.join(" UNION ")})`, ...kinds.map(() => o.profession));
+  }
   if (o.flag) add(FLAGS[o.flag]);
   if (o.listed) add("c.market IS NOT NULL");
-  const from = `FROM items i LEFT JOIN current_prices c ON c.item_id = i.id AND c.house_id = ? WHERE ${where.join(" AND ") || "1"}`;
+  const watched = hoursWatched(o.house);
+  const from = `FROM items i LEFT JOIN current_prices c ON c.item_id = i.id AND c.house_id = ?
+    LEFT JOIN (SELECT item_id, sum(sold) AS sold FROM sales_daily WHERE house_id = ? AND day >= ? GROUP BY item_id) s ON s.item_id = i.id WHERE ${where.join(" AND ") || "1"}`;
   const exact = q && !number ? "(lower(i.name) = ?) DESC, " : "";
-  const list = db.all<Row>(
-    `SELECT ${BRIEF}, ${PRICE} ${from} ORDER BY ${exact}${SORTS[o.sort ?? "name"]} ${o.dir === "desc" ? "DESC" : "ASC"} NULLS LAST, i.id LIMIT ? OFFSET ?`,
-    o.house, ...args, ...(exact ? [q] : []), size, ((o.page ?? 1) - 1) * size,
+  const sales: Param[] = [o.house, salesSince(o.house)];
+  const list = db.all<Row & { sold: number | null }>(
+    `SELECT ${BRIEF}, ${PRICE}, s.sold ${from} ORDER BY ${exact}${SORTS[o.sort ?? "name"]} ${o.dir === "desc" ? "DESC" : "ASC"} NULLS LAST, i.id LIMIT ? OFFSET ?`,
+    o.house, ...sales, ...args, ...(exact ? [q] : []), size, ((o.page ?? 1) - 1) * size,
   );
-  const total = db.get<{ n: number }>(`SELECT count(*) AS n ${from}`, o.house, ...args)!.n;
-  return { items: list.map(toItem), total, page: o.page ?? 1, size };
+  const total = db.get<{ n: number }>(`SELECT count(*) AS n ${from}`, o.house, ...sales, ...args)!.n;
+  return { items: list.map((r) => ({ ...toItem(r), soldPerDay: perDay(r.sold, watched) })), watched, total, page: o.page ?? 1, size };
 }
 
 type Filters = Record<"categories" | "slots" | "professions" | "classes" | "qualities", string[]>;
@@ -107,12 +125,18 @@ export async function filterOptions(): Promise<Filters> {
 }
 
 export type MarginQuery = {
-  house: string; profession?: string; q?: string; craftMaterials?: boolean; reliable?: boolean; minProfit?: number; sort?: "profit" | "margin" | "change"; limit?: number; all?: boolean;
+  house: string; profession?: string; cls?: ClassName; q?: string; craftMaterials?: boolean; reliable?: boolean; minProfit?: number; sort?: "profit" | "margin" | "change" | "sold" | "daily"; limit?: number; all?: boolean;
 };
 /** change: today's profit against its average over the 7 days before, for one craft. */
-export type MarginRow = Margin & { change: number | null };
+export type MarginRow = Margin & {
+  change: number | null;
+  /** Items sold per day, by everyone together. Null while no sales are known. */
+  sold: number | null;
+  /** Profit per item times items sold per day: what the whole market is worth. */
+  daily: number | null;
+};
 
-export async function getMargins(o: MarginQuery): Promise<{ margins: MarginRow[]; total: number }> {
+export async function getMargins(o: MarginQuery): Promise<{ margins: MarginRow[]; total: number; watched: number }> {
   const items = craftItems(o.house);
   const recipes = loadRecipes();
   const costs = unitCosts(items, recipes, !!o.craftMaterials);
@@ -122,18 +146,27 @@ export async function getMargins(o: MarginQuery): Promise<{ margins: MarginRow[]
   const before = new Map(
     getDb().all<{ item_id: number; p: number }>("SELECT item_id, avg(craft_profit) AS p FROM price_daily WHERE house_id = ? AND day >= ? AND day < ? AND craft_points > 0 GROUP BY item_id", o.house, day(7), day(0)).map((r) => [r.item_id, r.p]),
   );
+  const watched = hoursWatched(o.house);
+  const units = soldUnits(o.house);
+  let fits: ((item: number) => boolean) | undefined;
+  if (o.cls) {
+    const [sql, values] = wornBy(o.cls);
+    const no = new Set(getDb().all<{ id: number }>(`SELECT i.id FROM items i JOIN recipes r ON r.item_id = i.id WHERE i.classes IS NOT NULL AND NOT ${sql}`, ...values).map((r) => r.id));
+    fits = (item) => !no.has(item);
+  }
   const q = o.q?.trim().toLowerCase();
   const sort = o.sort ?? "profit";
   const list = recipes
-    .filter((r) => (!o.profession || r.profession === o.profession) && (!q || r.name.toLowerCase().includes(q)) && (o.all || !r.unavailable))
+    .filter((r) => (!o.profession || r.profession === o.profession) && (!q || r.name.toLowerCase().includes(q)) && (!fits || fits(r.itemId)) && (o.all || !r.unavailable))
     .map((r) => computeMargin(r, items, costs, fees))
     .filter((m): m is Margin => !!m && (o.all || (m.profit != null && m.profit >= (o.minProfit ?? -Infinity) && (!o.reliable || m.reliable))))
     .map((m) => {
       const old = before.get(m.item.id);
-      return { ...m, change: old == null || m.profit == null ? null : Math.round(m.profit - old * m.recipe.makes) };
+      const sold = perDay(units.get(m.item.id), watched);
+      return { ...m, sold, daily: sold == null || m.profit == null || m.sellTo !== "ah" ? null : Math.round((m.profit / m.recipe.makes) * sold), change: old == null || m.profit == null ? null : Math.round(m.profit - old * m.recipe.makes) };
     })
-    .sort((a, b) => (b[sort] ?? -Infinity) - (a[sort] ?? -Infinity));
-  return { margins: list.slice(0, o.limit ?? 100), total: list.length };
+    .sort((a, b) => (b[sort] ?? -Infinity) - (a[sort] ?? -Infinity) || (b.profit ?? -Infinity) - (a.profit ?? -Infinity));
+  return { margins: list.slice(0, o.limit ?? 100), total: list.length, watched };
 }
 
 type Source = { id: number; kind: string; name: string | null; location: string | null; chance: number | null; side: string | null; note: string | null; price: number | null };
@@ -152,8 +185,11 @@ export async function getItem(id: number, house: string) {
     planId == null ? null
       : (db.get<{ id: number; name: string; minBuyout: number | null; quantity: number | null }>(
           "SELECT i.id, i.name, c.min_buyout AS minBuyout, c.quantity FROM items i LEFT JOIN current_prices c ON c.item_id = i.id AND c.house_id = ? WHERE i.id = ?", house, planId) ?? null);
+  const watched = hoursWatched(house);
+  const units = db.get<{ n: number | null }>("SELECT sum(sold) AS n FROM sales_daily WHERE house_id = ? AND item_id = ? AND day >= ?", house, id, salesSince(house))?.n;
   return {
-    item: { ...toItem(row), bindType: row.bind_type, classes: json<string[]>(row.classes), stats: json<Record<string, number>>(row.stats), tooltip: json<TooltipLine[]>(row.tooltip) },
+    watched,
+    item: { ...toItem(row), soldPerDay: perDay(units, watched), bindType: row.bind_type, classes: json<string[]>(row.classes), stats: json<Record<string, number>>(row.stats), tooltip: json<TooltipLine[]>(row.tooltip) },
     sources: db.all<Source>("SELECT id, kind, name, location, chance, side, note, price FROM item_sources WHERE item_id = ? ORDER BY chance DESC NULLS LAST, id", id),
     crafting: recipes.filter((r) => r.itemId === id).map((r) => ({
       buying: computeMargin(r, items, buying, fees), crafting: computeMargin(r, items, crafting, fees), plan: plan(r.planItemId),
