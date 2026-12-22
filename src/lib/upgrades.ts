@@ -1,7 +1,7 @@
 import { getDb, json } from "@/db";
 import { ARMOR, ARMOR_TYPES, BODY_SLOTS, WRONG_STATS, type ClassName } from "./gear";
 
-export type UpgradeQuery = { house: string; cls: ClassName; level: number; slot?: string; type?: string; stats?: string[]; limit?: number };
+export type UpgradeQuery = { house: string; cls: ClassName; level: number; slot?: string; type?: string; stats?: string[]; match?: "all" | "any"; limit?: number };
 export type Upgrade = {
   id: number; name: string; quality: string; iconId: number; slot: string; type: string | null; requiredLevel: number | null; stats: Record<string, number>; how: string;
   price: { minBuyout: number; market: number; quantity: number } | null;
@@ -15,7 +15,7 @@ type Source = { item_id: number; kind: string; name: string | null; location: st
 const QUALITY_BONUS: Record<string, number> = { UNCOMMON: 0, RARE: 6, EPIC: 12, LEGENDARY: 20 };
 
 /**
- * Gear this character can wear and that we know how to get. With stats asked for: only pieces that have all of them, most first.
+ * Gear this character can wear and that we know how to get. With stats asked for: only pieces that have all of them (or any, with match), most first.
  * Without: strongest item level first, in the class's best armor. `types` are the kinds to choose from for this class and slot.
  */
 export function findUpgrades(o: UpgradeQuery): { items: Upgrade[]; total: number; types: string[] } {
@@ -57,13 +57,13 @@ export function findUpgrades(o: UpgradeQuery): { items: Upgrade[]; total: number
   const types = [...new Set(all.map((x) => x.r.type).filter((t): t is string => !!t))].sort((a, b) => ARMOR_TYPES.indexOf(b) - ARMOR_TYPES.indexOf(a) || a.localeCompare(b));
   const best = ARMOR[o.cls][o.level >= 40 ? 1 : 0]; // mail and plate are learned at level 40
   const found = all.filter(
-    ({ r, stats }) => (o.type ? r.type === o.type : wanted.length || !BODY_SLOTS.includes(r.slot) || r.type === best) && wanted.every((w) => stats[w] > 0),
+    ({ r, stats }) => (o.type ? r.type === o.type : wanted.length || !BODY_SLOTS.includes(r.slot) || r.type === best) && (!wanted.length || (o.match === "any" ? wanted.some((w) => stats[w] > 0) : wanted.every((w) => stats[w] > 0))),
   );
-  const most = Object.fromEntries(wanted.map((w) => [w, Math.max(...found.map((x) => x.stats[w]))]));
+  const most = Object.fromEntries(wanted.map((w) => [w, Math.max(1, ...found.map((x) => x.stats[w] ?? 0))]));
   const wrong = (WRONG_STATS[o.cls] ?? []).filter((s) => !wanted.includes(s));
   const items = found
     .map((x) => ({
-      ...x, other: wrong.some((s) => s in x.stats) ? 1 : 0, fit: wanted.reduce((n, w) => n + x.stats[w] / most[w], 0), rank: (x.r.item_level ?? 0) + QUALITY_BONUS[x.r.quality],
+      ...x, other: wrong.some((s) => s in x.stats) ? 1 : 0, fit: wanted.reduce((n, w) => n + (x.stats[w] ?? 0) / most[w], 0), rank: (x.r.item_level ?? 0) + QUALITY_BONUS[x.r.quality],
     }))
     .sort((a, b) => a.other - b.other || b.fit - a.fit || b.rank - a.rank || a.r.name.localeCompare(b.r.name))
     .slice(0, o.limit ?? 60)

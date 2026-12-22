@@ -182,6 +182,53 @@ describe("scans", () => {
   });
 });
 
+describe("characters", () => {
+  const list = () => import("@/app/api/characters/route");
+  const one = () => import("@/app/api/characters/[id]/route");
+  const margins = async (q: string) => (await call(import("@/app/api/margins/route"), `/api/margins?house=${SAMPLE_HOUSE}&limit=500&${q}`)).body.margins;
+  const base = { name: " Thrall ", cls: "Shaman", level: 42, professions: ["Alchemy", "Cooking"], upgrades: true, stats: ["int", "sp"], recipes: [] as string[] };
+
+  it("shows only the character's professions and ticked recipes", async () => {
+    const { status, body: c } = await call(list(), "/api/characters", json("POST", base));
+    expect(status).toBe(200);
+    expect(c).toMatchObject({ name: "Thrall", cls: "Shaman", level: 42, professions: ["Alchemy", "Cooking"], stats: ["int", "sp"] });
+    const all = await margins(`character=${c.id}&ticked=1`);
+    expect(new Set(all.map((m: Any) => m.recipe.profession))).toEqual(new Set(["Alchemy", "Cooking"]));
+
+    // Ticking one Alchemy recipe narrows Alchemy and leaves Cooking alone.
+    const pick = all.find((m: Any) => m.recipe.profession === "Alchemy").recipe;
+    const choices = (await call(import("@/app/api/recipes/route"), "/api/recipes?profession=Alchemy")).body.recipes;
+    const key = choices.find((r: Any) => r.itemId === pick.itemId && r.name === pick.name).key;
+    const changed = await call(one(), "/x", json("PUT", { ...base, recipes: [key] }), c.id);
+    expect(changed.body.recipes).toEqual([key]);
+    const mine = await margins(`character=${c.id}&ticked=1`);
+    expect(mine.filter((m: Any) => m.recipe.profession === "Alchemy").map((m: Any) => m.recipe.name)).toEqual([pick.name]);
+    expect(mine.filter((m: Any) => m.recipe.profession === "Cooking")).toHaveLength(all.filter((m: Any) => m.recipe.profession === "Cooking").length);
+    expect(await margins(`character=${c.id}`)).toHaveLength(all.length);
+
+    // The same recipes stay ticked when the catalog is loaded again.
+    await seedCatalog();
+    expect((await margins(`character=${c.id}&ticked=1`)).length).toBe(mine.length);
+
+    // Leaving a profession or changing class drops what belonged to it.
+    const moved = await call(one(), "/x", json("PUT", { ...base, cls: "Warrior", professions: ["Cooking"], stats: ["str", "sp"], recipes: [key] }), c.id);
+    expect(moved.body).toMatchObject({ professions: ["Cooking"], stats: ["str"], recipes: [] });
+
+    await call(one(), "/x", { method: "DELETE" }, c.id);
+    expect((await call(list(), "/api/characters")).body.characters).toEqual([]);
+    expect((await call(import("@/app/api/margins/route"), `/api/margins?character=${c.id}`)).status).toBe(404);
+  });
+  it("refuses a bad name, class or level", async () => {
+    for (const bad of [{ name: " " }, { cls: "Monk" }, { level: 61 }, { level: 0 }]) expect((await call(list(), "/api/characters", json("POST", { ...base, ...bad }))).status).toBe(400);
+  });
+  it("finds gear with any of the stats", async () => {
+    const find = async (m: string) => (await call(import("@/app/api/upgrades/route"), `/api/upgrades?house=${SAMPLE_HOUSE}&class=Shaman&level=42&stats=int,sp,mp5&match=${m}&limit=200`)).body;
+    const [any, every] = [await find("any"), await find("all")];
+    expect(any.total).toBeGreaterThan(every.total);
+    for (const i of any.items) expect(["int", "sp", "mp5"].some((s) => i.stats[s] > 0), i.name).toBe(true);
+  });
+});
+
 describe("watchlists and alerts", () => {
   it("alerts once per crossing, ends, and can fire again", async () => {
     const lists = () => import("@/app/api/watchlists/route");

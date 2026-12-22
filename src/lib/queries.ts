@@ -1,6 +1,6 @@
 import { getDb, json, type Param, type TooltipLine } from "@/db";
 import { feeds } from "./adapters/feeds";
-import { computeMargin, unitCosts, type Margin } from "./craft";
+import { computeMargin, unitCosts, type CraftRecipe, type Margin } from "./craft";
 import { craftItems, loadRecipes } from "./craft-data";
 import { checkAlerts, UserError } from "./ingest";
 import { wornBy, type ClassName } from "./gear";
@@ -126,6 +126,8 @@ export async function filterOptions(): Promise<Filters> {
 
 export type MarginQuery = {
   house: string; profession?: string; cls?: ClassName; q?: string; craftMaterials?: boolean; reliable?: boolean; minProfit?: number; sort?: "profit" | "margin" | "change" | "sold" | "daily"; limit?: number; all?: boolean;
+  /** Keeps only the recipes this says yes to. */
+  only?: (r: CraftRecipe) => boolean;
 };
 /** change: today's profit against its average over the 7 days before, for one craft. */
 export type MarginRow = Margin & {
@@ -157,7 +159,7 @@ export async function getMargins(o: MarginQuery): Promise<{ margins: MarginRow[]
   const q = o.q?.trim().toLowerCase();
   const sort = o.sort ?? "profit";
   const list = recipes
-    .filter((r) => (!o.profession || r.profession === o.profession) && (!q || r.name.toLowerCase().includes(q)) && (!fits || fits(r.itemId)) && (o.all || !r.unavailable))
+    .filter((r) => (!o.only || o.only(r)) && (!o.profession || r.profession === o.profession) && (!q || r.name.toLowerCase().includes(q)) && (!fits || fits(r.itemId)) && (o.all || !r.unavailable))
     .map((r) => computeMargin(r, items, costs, fees))
     .filter((m): m is Margin => !!m && (o.all || (m.profit != null && m.profit >= (o.minProfit ?? -Infinity) && (!o.reliable || m.reliable))))
     .map((m) => {

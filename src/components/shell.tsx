@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { Character } from "@/lib/characters";
 import { ItemDetail } from "./item-detail";
 import { ago, api } from "./ui";
 import { UpdateBanner } from "./updates";
@@ -10,15 +11,28 @@ export type House = {
   id: string; region: string; realm: string; faction: string; isSample: boolean; lastScan: string | null; scans: number; feed: string | null; feedLabel: string | null; feedProblem: string | null;
 };
 type Filters = { categories: string[]; slots: string[]; professions: string[]; classes: string[]; qualities: string[] };
-type App = { house: House | null; houses: House[]; filters: Filters; openItem: (id: number) => void; version: number; changed: () => void };
+type App = {
+  house: House | null; houses: House[]; filters: Filters; openItem: (id: number) => void; version: number; changed: () => void;
+  characters: Character[];
+  /** Who the pages are shown for. Null shows everything. */
+  character: Character | null;
+  /** Loads the characters again after a change and switches to this one. */
+  saveCharacters: (pick: number | null) => Promise<void>;
+};
 
 const none: Filters = { categories: [], slots: [], professions: [], classes: [], qualities: [] };
-const Ctx = createContext<App>({ house: null, houses: [], filters: none, openItem: () => {}, version: 0, changed: () => {} });
+const Ctx = createContext<App>({ house: null, houses: [], filters: none, openItem: () => {}, version: 0, changed: () => {}, characters: [], character: null, saveCharacters: async () => {} });
 export const useApp = () => useContext(Ctx);
 
 /** Flipping for Profit joins these once its numbers can be trusted. */
 const MAIN = [["/", "Crafting for Profit"], ["/upgrades", "Class Upgrades"]] as const;
 const MORE = [["/items", "Items & prices"], ["/watchlists", "Watchlists"], ["/data", "Scans"], ["/settings", "Settings"]] as const;
+
+/** Pages this character has no use for. */
+const isHidden = (c: Character | null, path: string) => !!c && ((path === "/" && !c.professions.length) || (path === "/upgrades" && !c.upgrades));
+/** The first page for a character. */
+export const homeOf = (c: Character | null) => (!isHidden(c, "/") ? "/" : !isHidden(c, "/upgrades") ? "/upgrades" : "/items");
+const CHARACTER = "mf-bids-character";
 
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
@@ -30,6 +44,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [version, setVersion] = useState(0);
   const [error, setError] = useState<string>();
   const [unseen, setUnseen] = useState(0);
+  const [people, setPeople] = useState<{ list: Character[]; pick: number | null; edit: number }>();
   const changed = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => {
@@ -61,6 +76,30 @@ export function Shell({ children }: { children: ReactNode }) {
     };
   }, [version, changed]);
 
+  const showAs = useCallback((pick: number | null) => {
+    if (pick) localStorage.setItem(CHARACTER, String(pick));
+    else localStorage.removeItem(CHARACTER);
+    setPeople((p) => p && { ...p, pick });
+  }, []);
+  const saveCharacters = useCallback(async (pick: number | null) => {
+    const { characters } = await api<{ characters: Character[] }>("/api/characters");
+    setPeople((p) => ({ list: characters, pick, edit: (p?.edit ?? 0) + 1 }));
+    showAs(pick);
+  }, [showAs]);
+  useEffect(() => {
+    // Without an answer the app still opens, showing everything.
+    saveCharacters(Number(localStorage.getItem(CHARACTER)) || null).catch((e: Error) => {
+      setPeople({ list: [], pick: null, edit: 0 });
+      setError(e.message);
+    });
+  }, [saveCharacters]);
+  const characters = useMemo(() => people?.list ?? [], [people]);
+  const character = characters.find((c) => c.id === people?.pick) ?? null;
+  const hidden = isHidden(character, path);
+  useEffect(() => {
+    if (hidden) router.replace(homeOf(character));
+  }, [hidden, character, router]);
+
   useEffect(() => {
     if (!houseId) return;
     api<{ alerts: { seen: boolean; endedAt: string | null }[] }>(`/api/alerts?house=${encodeURIComponent(houseId)}`).then((d) => setUnseen(d.alerts.filter((a) => !a.seen && !a.endedAt).length), () => {});
@@ -76,7 +115,7 @@ export function Shell({ children }: { children: ReactNode }) {
     [router],
   );
   const house = houses.find((h) => h.id === houseId) ?? null;
-  const app = useMemo<App>(() => ({ house, houses, filters, openItem: setItem, version, changed }), [house, houses, filters, setItem, version, changed]);
+  const app = useMemo<App>(() => ({ house, houses, filters, openItem: setItem, version, changed, characters, character, saveCharacters }), [house, houses, filters, setItem, version, changed, characters, character, saveCharacters]);
   const shown = Number(search.get("item")) || null;
 
   const isOn = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
@@ -85,7 +124,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <UpdateBanner />
       <header className="border-b border-trim bg-panel">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <Link href="/" className="heading text-2xl">MF Bids</Link>
+          <Link href={homeOf(character)} className="heading text-2xl">MF Bids</Link>
           <nav aria-label="More" className="flex flex-wrap gap-1">
             {MORE.map(([href, name]) => {
               const on = isOn(href);
@@ -111,15 +150,30 @@ export function Shell({ children }: { children: ReactNode }) {
             </select>
           </label>
         </div>
-        <nav aria-label="Main" className="mx-auto flex max-w-7xl flex-wrap gap-2 px-4">
-          {MAIN.map(([href, name]) => (
+        <div className="mx-auto flex max-w-7xl flex-wrap-reverse items-end justify-between gap-x-6 gap-y-2 px-4">
+        <nav aria-label="Main" className="flex flex-wrap gap-2">
+          {MAIN.filter(([href]) => !isHidden(character, href)).map(([href, name]) => (
             <Link key={href} href={href} aria-current={isOn(href) ? "page" : undefined} className={`heading rounded-t border border-b-0 px-5 py-2.5 text-lg max-sm:px-3 max-sm:text-base ${isOn(href) ? "border-trim bg-raised" : "border-line opacity-70 hover:opacity-100"}`}>{name}</Link>
           ))}
         </nav>
+        <div className="flex flex-wrap items-center gap-2 pb-2">
+          {!!characters.length && (
+            <label className="flex items-center gap-2 text-xs text-soft">
+              Character
+              <select className="field max-w-64 text-sm" value={character?.id ?? ""} onChange={(e) => showAs(Number(e.target.value) || null)}>
+                <option value="">Everyone (show everything)</option>
+                {characters.map((c) => <option key={c.id} value={c.id}>{c.name}, level {c.level} {c.cls}</option>)}
+              </select>
+            </label>
+          )}
+          {character && <Link href={`/character?id=${character.id}`} className="btn">Change</Link>}
+          <Link href="/character" className="btn">Add a character</Link>
+        </div>
+        </div>
       </header>
       {house?.isSample && <p className="bg-[#3a2c10] px-4 py-2 text-center">These are demo prices. They are made up, so do not trade on them.</p>}
       <main className="mx-auto max-w-7xl px-4 py-5">
-        {error ? <p role="alert" className="panel p-4 text-bad">{error}</p> : children}
+        {error ? <p role="alert" className="panel p-4 text-bad">{error}</p> : !people || hidden ? <p className="py-4 text-soft">Loading...</p> : <Fragment key={`${character?.id}-${people.edit}`}>{children}</Fragment>}
         {house && !error && <p className="mt-6 text-xs text-soft">Last scan: {ago(house.lastScan)}. Profits already have the auction house&apos;s cut and expected deposits taken off.</p>}
       </main>
       {shown && house && <Drawer id={shown} onClose={() => setItem(null)} />}

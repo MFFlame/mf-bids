@@ -15,20 +15,20 @@ const SORTS = [
 const FIRST = 25;
 
 /** The most profitable crafts when every material is bought. */
-export function CraftList({ profession, q }: { profession: string; q: string }) {
-  const { house } = useApp();
+export function CraftList({ profession, q, ticked = false }: { profession: string; q: string; ticked?: boolean }) {
+  const { house, character } = useApp();
   const [sort, setSort] = useState<Sort>("profit");
   const [reliable, setReliable] = useState(true);
   const [more, setMore] = useState(false);
   const [open, setOpen] = useState<number>();
   const { data, error, loading } = useApi<{ margins: MarginRow[]; total: number; watched: number }>(
-    house && `/api/margins?${params({ house: house.id, profession, q, sort, reliable, minProfit: 1, limit: more ? 100 : FIRST })}`,
+    house && `/api/margins?${params({ house: house.id, profession, q, sort, reliable, minProfit: 1, character: character?.id, ticked, limit: more ? 100 : FIRST })}`,
   );
   return (
     <section className="panel" aria-label="Most profitable crafts">
       <div className="flex flex-wrap items-end justify-between gap-3 p-4 pb-2">
         <div>
-          <h2 className="heading text-xl">Most profitable {profession ? `${profession} crafts` : "crafts"}</h2>
+          <h2 className="heading text-xl">Most profitable {profession ? `${profession} crafts` : "crafts"}{character && ` for ${character.name}`}</h2>
           <p className="text-xs text-soft">Buy the materials on the auction house, craft, sell. </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -36,7 +36,7 @@ export function CraftList({ profession, q }: { profession: string; q: string }) 
           <Check label="Hide shaky prices" checked={reliable} onChange={setReliable} title="Hides crafts with under 3 for sale, or whose price just doubled" />
         </div>
       </div>
-      <div className="px-4"><Status error={error} loading={!data && loading} empty={!data?.margins.length}>No craft makes a profit with these choices right now.</Status></div>
+      <div className="px-4"><Status error={error} loading={!data && loading} empty={!data?.margins.length}>{ticked ? "None of your ticked recipes makes a profit right now. Untick \"Only recipes I have\" to see what else your professions can make." : "No craft makes a profit with these choices right now."}</Status></div>
       {!!data?.margins.length && !error && (
         <div className={`relative overflow-x-auto ${loading ? "opacity-60" : ""}`}>
           <table className="list">

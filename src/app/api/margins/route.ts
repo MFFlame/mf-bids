@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { flag, query, route } from "@/lib/api";
+import { flag, idSchema, query, route } from "@/lib/api";
+import { getCharacter, recipeFilter } from "@/lib/characters";
 import { CLASSES } from "@/lib/gear";
 import { getMargins, houseOr } from "@/lib/queries";
 
@@ -14,10 +15,13 @@ const schema = z.object({
   sort: z.enum(["profit", "margin", "change", "sold", "daily"]).optional(),
   limit: z.coerce.number().int().min(1).max(500).optional(),
   all: flag.optional(),
+  /** Only what this character can craft; ticked leaves out recipes it does not have. */
+  character: idSchema.optional(),
+  ticked: flag.optional(),
 });
 
 export const GET = route(async (req: Request) => {
-  const { class: cls, ...q } = query(req, schema);
+  const { class: cls, character, ticked, ...q } = query(req, schema);
   const house = await houseOr(q.house);
-  return { house, ...(await getMargins({ ...q, cls, house })) };
+  return { house, ...(await getMargins({ ...q, cls, house, only: character ? recipeFilter(getCharacter(character), !!ticked) : undefined })) };
 });

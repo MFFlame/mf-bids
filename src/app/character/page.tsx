@@ -1,0 +1,175 @@
+"use client";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import { ClassButtons, ProfessionButtons } from "@/components/filters";
+import { homeOf, useApp } from "@/components/shell";
+import { api, Check, Icon, Status, useApi } from "@/components/ui";
+import type { Character, RecipeChoice } from "@/lib/characters";
+import { CLASS_STATS, RESIST, STATS, type ClassName } from "@/lib/gear";
+
+/** Add a character, or change the one in ?id=. */
+export default function CharacterPage() {
+  const id = Number(useSearchParams().get("id")) || null;
+  const { characters } = useApp();
+  const old = id ? characters.find((c) => c.id === id) : undefined;
+  if (id && !old) return <p className="panel p-4">That character is gone. Use &quot;Add a character&quot; at the top to make a new one.</p>;
+  return <CharacterForm key={id ?? "new"} old={old} />;
+}
+
+function CharacterForm({ old }: { old?: Character }) {
+  const { filters, saveCharacters } = useApp();
+  const router = useRouter();
+  const [name, setName] = useState(old?.name ?? "");
+  const [cls, setCls] = useState<ClassName | "">(old?.cls ?? "");
+  const [level, setLevel] = useState(String(old?.level ?? 60));
+  const [professions, setProfessions] = useState(old?.professions ?? []);
+  const [upgrades, setUpgrades] = useState(old?.upgrades ?? true);
+  const [stats, setStats] = useState(old?.stats ?? []);
+  const [recipes, setRecipes] = useState<ReadonlySet<string>>(new Set(old?.recipes));
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+
+  const run = async (job: () => Promise<void>) => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await job();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  };
+  const save = () => {
+    const lvl = Number(level);
+    if (!name.trim()) return setError("Give the character a name.");
+    if (!cls) return setError("Pick a class.");
+    if (!Number.isInteger(lvl) || lvl < 1 || lvl > 60) return setError("The level must be a whole number from 1 to 60.");
+    void run(async () => {
+      const c = await api<Character>(old ? `/api/characters/${old.id}` : "/api/characters", old ? "PUT" : "POST", { name, cls, level: lvl, professions, upgrades, stats, recipes: [...recipes] });
+      await saveCharacters(c.id);
+      router.push(homeOf(c));
+    });
+  };
+  const remove = () => {
+    if (!old || !confirm(`Delete ${old.name}? Your prices and watchlists stay.`)) return;
+    void run(async () => {
+      await api(`/api/characters/${old.id}`, "DELETE");
+      await saveCharacters(null);
+      router.push("/");
+    });
+  };
+  const toggleStat = (s: string) => setStats((l) => (l.includes(s) ? l.filter((x) => x !== s) : [...l, s]));
+  const statButtons = (list: string[]) => list.map((s) => (
+    <button key={s} type="button" className="btn min-h-8 px-2.5 py-1 text-[13px]" aria-pressed={stats.includes(s)} onClick={() => toggleStat(s)}>{STATS[s][0]}</button>
+  ));
+
+  return (
+    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save(); }}>
+      <div>
+        <h1 className="heading text-2xl">{old ? `Change ${old.name}` : "Add a character"}</h1>
+        <p className="text-soft">MF Bids then shows only what fits this character. You can switch back to everything at the top.</p>
+      </div>
+
+      <section className="panel space-y-4 p-4">
+        <div className="flex flex-wrap gap-4">
+          <label className="block font-semibold">Name<input className="field mt-1.5 block w-64 max-w-full font-normal" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <label className="block font-semibold">Level<input type="number" min={1} max={60} className="field mt-1.5 block w-24 font-normal" value={level} onChange={(e) => setLevel(e.target.value)} /></label>
+        </div>
+        <ClassButtons
+          value={cls}
+          onChange={(c) => {
+            setCls(c);
+            if (c) setStats(stats.filter((s) => CLASS_STATS[c].includes(s) || RESIST.includes(s)));
+          }}
+        />
+      </section>
+
+      <section className="panel space-y-3 p-4">
+        <Heading title="Professions">Pick each one this character has. Herbalism and Skinning have no crafts, so they are not listed.</Heading>
+        <ProfessionButtons value={professions} options={filters.professions} onChange={(p) => setProfessions((l) => (l.includes(p) ? l.filter((x) => x !== p) : [...l, p].sort()))} />
+      </section>
+
+      {!!professions.length && (
+        <section className="panel space-y-3 p-4">
+          <Heading title="Recipes you have (optional)">Tick the ones this character can make. If you tick none for a profession, you see all of its crafts.</Heading>
+          <RecipePicker professions={professions} ticked={recipes} onChange={setRecipes} />
+        </section>
+      )}
+
+      <section className="panel space-y-3 p-4">
+        <Heading title="Gear upgrades (optional)" />
+        <Check label="Show gear upgrades for this character" checked={upgrades} onChange={setUpgrades} />
+        {upgrades && (cls ? (
+          <>
+            <Buttons label="Stats you want">{statButtons(CLASS_STATS[cls])}</Buttons>
+            <Buttons label="Resistances">{statButtons(RESIST)}</Buttons>
+          </>
+        ) : <p className="text-soft">Pick a class first to choose stats.</p>)}
+      </section>
+
+      {error && <p role="alert" className="text-bad">{error}</p>}
+      <div className="flex flex-wrap items-center gap-3">
+        <button className="btn border-gold text-gold" disabled={busy}>{busy ? "Saving..." : old ? "Save changes" : "Save character"}</button>
+        <button type="button" className="btn" onClick={() => router.back()}>Cancel</button>
+        {old && <button type="button" className="btn ml-auto" disabled={busy} onClick={remove}>Delete character</button>}
+      </div>
+    </form>
+  );
+}
+
+function RecipePicker({ professions, ticked, onChange }: { professions: string[]; ticked: ReadonlySet<string>; onChange: (v: ReadonlySet<string>) => void }) {
+  const [picked, setPicked] = useState(professions[0]);
+  const [text, setText] = useState("");
+  const profession = professions.includes(picked) ? picked : professions[0];
+  const { data, error, loading } = useApi<{ recipes: RecipeChoice[] }>(`/api/recipes?profession=${encodeURIComponent(profession)}`);
+  const count = (p: string) => [...ticked].filter((k) => k.startsWith(`${p}|`)).length;
+  const q = text.trim().toLowerCase();
+  // While another profession loads, the old list is still here.
+  const all = data?.recipes[0]?.key.startsWith(`${profession}|`) ? data.recipes : undefined;
+  const shown = all?.filter((r) => r.name.toLowerCase().includes(q)) ?? [];
+  const set = (keys: string[], on: boolean) => {
+    const next = new Set(ticked);
+    for (const k of keys) if (on) next.add(k); else next.delete(k);
+    onChange(next);
+  };
+  return (
+    <>
+      <div role="group" aria-label="Recipes of" className="flex flex-wrap gap-1.5">
+        {professions.map((p) => <button key={p} type="button" className="btn" aria-pressed={p === profession} onClick={() => { setPicked(p); setText(""); }}>{p}: {count(p) ? `${count(p)} ticked` : "all"}</button>)}
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <input
+          type="search" aria-label={`Search ${profession} recipes`} className="field grow sm:max-w-80" placeholder={`Search ${profession} recipes`} value={text} onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+        />
+        <button type="button" className="btn" disabled={!shown.length} onClick={() => set(shown.map((r) => r.key), true)}>Tick all shown</button>
+        <button type="button" className="btn" disabled={!shown.some((r) => ticked.has(r.key))} onClick={() => set(shown.map((r) => r.key), false)}>Untick all shown</button>
+      </div>
+      <Status error={error} loading={!all && loading} empty={!shown.length}>No recipe has that name.</Status>
+      {!!shown.length && !error && (
+        <ul aria-label={`${profession} recipes`} className="grid max-h-96 gap-x-4 overflow-y-auto rounded border border-line p-2 sm:grid-cols-2 lg:grid-cols-3">
+          {shown.map((r) => (
+            <li key={r.key}>
+              <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded px-2 py-1 hover:bg-raised" title={r.learn ?? undefined}>
+                <input type="checkbox" className="size-4 shrink-0 accent-gold" checked={ticked.has(r.key)} onChange={(e) => set([r.key], e.target.checked)} />
+                <Icon id={r.itemId} iconId={r.iconId} size={28} />
+                <span className="min-w-0">
+                  <span className={`q-${r.quality}`}>{r.name}</span>
+                  {r.skill && <span className="block text-xs text-soft">needs skill {r.skill}</span>}
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function Heading({ title, children }: { title: string; children?: ReactNode }) {
+  return <div><h2 className="heading text-lg">{title}</h2>{children && <p className="text-soft">{children}</p>}</div>;
+}
+
+function Buttons({ label, children }: { label: string; children: ReactNode }) {
+  return <div role="group" aria-label={label}><p className="mb-1.5 font-semibold">{label}</p><div className="flex flex-wrap gap-1.5">{children}</div></div>;
+}

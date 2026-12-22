@@ -11,6 +11,8 @@ const schema = z.object({
   slot: z.enum(SLOTS).optional(),
   type: z.string().max(40).optional(),
   stats: z.string().max(200).transform((s) => s.split(",")).refine((l) => l.every((s) => Object.hasOwn(STATS, s)), "Unknown stat").optional(),
+  /** any: gear with at least one of the stats, instead of all of them. */
+  match: z.enum(["all", "any"]).optional(),
   limit: z.coerce.number().int().min(1).max(200).optional(),
 });
 

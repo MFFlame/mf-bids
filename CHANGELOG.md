@@ -2,6 +2,14 @@
 
 The newest version goes on top. The part for a version is what friends see under "What's new" in the app.
 
+## 1.4.0
+
+- Add your characters with the new "Add a character" button at the top: name, class, level and professions.
+- Tick the recipes a character has, and Crafting for Profit shows only those.
+- Pick the stats a character wants, and Class Upgrades opens with them.
+- Switch between characters at the top, or pick Everyone to see everything as before.
+- Class Upgrades can now find gear with any of the stats you pick, not only all of them together.
+
 ## 1.3.0
 
 - Two main pages at the top: Crafting for Profit and Class Upgrades.

@@ -11,10 +11,10 @@ const PROFESSION_ICONS: Record<string, number> = {
 const box = (on: boolean) => `rounded border hover:border-gold ${on ? "border-gold bg-[#3a2c10] text-gold ring-1 ring-gold" : "border-line bg-raised"}`;
 
 /** Clicking the chosen one again clears it. */
-export function ClassButtons({ value, onChange }: { value: ClassName | ""; onChange: (v: ClassName | "") => void }) {
+export function ClassButtons({ value, options = CLASSES, onChange }: { value: ClassName | ""; options?: readonly ClassName[]; onChange: (v: ClassName | "") => void }) {
   return (
     <Row label="Class" chosen={value}>
-      {CLASSES.map((c) => (
+      {options.map((c) => (
         <button key={c} type="button" title={c} aria-label={c} aria-pressed={value === c} onClick={() => onChange(value === c ? "" : c)} className={`${box(value === c)} p-0.5 ${value && value !== c ? "opacity-50 hover:opacity-100" : ""}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={CLASS_ICONS[c]} alt="" width={44} height={44} className="block size-11 rounded-sm" />
@@ -24,11 +24,14 @@ export function ClassButtons({ value, onChange }: { value: ClassName | ""; onCha
   );
 }
 
-export function ProfessionButtons({ value, options, onChange }: { value: string; options: string[]; onChange: (v: string) => void }) {
+/** The value is one profession, or a list when several can be on. */
+export function ProfessionButtons({ value, options, onChange }: { value: string | string[]; options: string[]; onChange: (v: string) => void }) {
+  const many = Array.isArray(value);
+  const on = (p: string) => (many ? value.includes(p) : value === p);
   return (
-    <Row label="Profession" chosen={value}>
+    <Row label={many ? "Picked" : "Profession"} chosen={many ? value.join(", ") : value}>
       {options.map((p) => (
-        <button key={p} type="button" aria-pressed={value === p} onClick={() => onChange(value === p ? "" : p)} className={`${box(value === p)} flex min-h-9 items-center gap-2 py-1 pr-3 pl-1`}>
+        <button key={p} type="button" aria-pressed={on(p)} onClick={() => onChange(!many && on(p) ? "" : p)} className={`${box(on(p))} flex min-h-9 items-center gap-2 py-1 pr-3 pl-1`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {PROFESSION_ICONS[p] && <img src={`/api/icons/${PROFESSION_ICONS[p]}`} alt="" width={28} height={28} className="size-7 rounded-sm" />}
           {p}

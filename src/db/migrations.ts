@@ -100,4 +100,11 @@ export const migrations: string[] = [
     PRIMARY KEY (house_id, day, item_id)
   ) WITHOUT ROWID;
   `,
+  `
+  -- The player's own characters. The lists are JSON; recipes holds keys from lib/characters.ts, because recipe ids change with the catalog.
+  CREATE TABLE characters (
+    id INTEGER PRIMARY KEY, name TEXT NOT NULL, class TEXT NOT NULL, level INTEGER NOT NULL, professions TEXT NOT NULL DEFAULT '[]',
+    upgrades INTEGER NOT NULL DEFAULT 1, stats TEXT NOT NULL DEFAULT '[]', recipes TEXT NOT NULL DEFAULT '[]'
+  );
+  `,
 ];

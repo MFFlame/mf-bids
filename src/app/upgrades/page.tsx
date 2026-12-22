@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { CLASS_ICONS } from "@/components/class-icons";
 import { useApp } from "@/components/shell";
@@ -6,19 +7,24 @@ import { ItemLink, Money, params, Status, useApi, useSettled } from "@/component
 import { CLASS_STATS, CLASSES, RESIST, SLOTS, STATS, type ClassName } from "@/lib/gear";
 import type { Upgrade } from "@/lib/upgrades";
 
-type Want = { cls: ClassName; level: number; slot: string; type: string; stats: string[] };
+type Want = { cls: ClassName; level: number; slot: string; type: string; stats: string[]; match: "all" | "any" };
 const KEY = "mf-bids-upgrades";
 const FIRST = 20;
 
 export default function Upgrades() {
-  const { house } = useApp();
-  const [want, setWant] = useState<Want>({ cls: "Warrior", level: 60, slot: "", type: "", stats: [] });
-  const [level, setLevel] = useState("60");
+  const { house, character } = useApp();
+  const [want, setWant] = useState<Want>({
+    cls: character?.cls ?? "Warrior", level: character?.level ?? 60, slot: "", type: "", stats: character?.stats ?? [],
+    // Few pieces have every stat on a character's list.
+    match: character ? "any" : "all",
+  });
+  const [level, setLevel] = useState(String(want.level));
   const [ready, setReady] = useState(false);
   const [all, setAll] = useState(false);
 
   // The choices are remembered for next time.
   useEffect(() => {
+    if (character) return setReady(true);
     try {
       const old = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Want>;
       if (old.cls && CLASSES.includes(old.cls)) {
@@ -28,10 +34,10 @@ export default function Upgrades() {
       }
     } catch {}
     setReady(true);
-  }, []);
+  }, [character]);
   useEffect(() => {
-    if (ready) localStorage.setItem(KEY, JSON.stringify({ cls: want.cls, level: want.level }));
-  }, [ready, want.cls, want.level]);
+    if (ready && !character) localStorage.setItem(KEY, JSON.stringify({ cls: want.cls, level: want.level }));
+  }, [ready, character, want.cls, want.level]);
 
   const change = (w: Partial<Want>) => {
     setAll(false);
@@ -42,7 +48,7 @@ export default function Upgrades() {
 
   const settledLevel = useSettled(want.level, 350);
   const { data, error, loading } = useApi<{ items: Upgrade[]; total: number; types: string[] }>(
-    ready && house ? `/api/upgrades?${params({ house: house.id, class: want.cls, level: settledLevel, slot: want.slot, type: want.type, stats: want.stats.join(",") })}` : null,
+    ready && house ? `/api/upgrades?${params({ house: house.id, class: want.cls, level: settledLevel, slot: want.slot, type: want.type, stats: want.stats.join(","), match: want.match })}` : null,
   );
   const names = want.stats.map((s) => STATS[s][0]);
   const types = data?.types ?? [];
@@ -52,11 +58,13 @@ export default function Upgrades() {
     <div className="space-y-4">
       <div>
         <h1 className="heading text-2xl">Class Upgrades</h1>
-        <p className="text-soft">Click your class to see gear it can wear, and how to get it.</p>
+        <p className="text-soft">{character ? `Gear ${character.name} can wear, and how to get it.` : "Click your class to see gear it can wear, and how to get it."}</p>
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-[21rem_minmax(0,1fr)]">
       <div className="panel space-y-4 p-4">
-        <Group label={`Your class: ${want.cls}`}>
+        {character ? (
+          <p><span className="font-semibold">{character.name}</span>, level {character.level} {character.cls}. <Link className="text-gold underline" href={`/character?id=${character.id}`}>Change level or stats</Link></p>
+        ) : <Group label={`Your class: ${want.cls}`}>
           {CLASSES.map((c) => (
             <button
               key={c} type="button" title={c} aria-label={c} aria-pressed={want.cls === c} onClick={() => pickClass(c)}
@@ -66,9 +74,15 @@ export default function Upgrades() {
               <img src={CLASS_ICONS[c]} alt="" width={48} height={48} className="block size-12 rounded-sm" />
             </button>
           ))}
-        </Group>
+        </Group>}
         <Group label="Stats you want (pick one or more)">{statButtons(CLASS_STATS[want.cls])}</Group>
         <Group label="Resistances">{RESIST.map((s) => <Chip key={s} on={want.stats.includes(s)} onClick={() => toggle(s)}>{STATS[s][0].replace(" Resistance", "")}</Chip>)}</Group>
+        {want.stats.length > 1 && (
+          <Group label="Show gear with">
+            <Chip on={want.match === "any"} onClick={() => change({ match: "any" })}>Any of these stats</Chip>
+            <Chip on={want.match === "all"} onClick={() => change({ match: "all" })}>All of them together</Chip>
+          </Group>
+        )}
         <Group label="Slot">
           {["", ...SLOTS].map((s) => <Chip key={s} on={want.slot === s} onClick={() => change({ slot: s, type: "" })}>{s || "Any slot"}</Chip>)}
         </Group>
@@ -77,7 +91,7 @@ export default function Upgrades() {
             {["", ...types].map((t) => <Chip key={t} on={want.type === t} onClick={() => change({ type: t })}>{t || "Any type"}</Chip>)}
           </Group>
         )}
-        <label className="block w-fit font-semibold">
+        {!character && <label className="block w-fit font-semibold">
           Your level
           <input
             type="number" min={1} max={60} value={level} className="field mt-1.5 block w-24 font-normal"
@@ -88,16 +102,16 @@ export default function Upgrades() {
             }}
             onBlur={() => setLevel(String(want.level))}
           />
-        </label>
+        </label>}
       </div>
       <section className="panel">
         <div className="px-4 pt-4 pb-2">
-          <h2 className="heading text-lg">{[names.join(" + "), want.type, want.slot].filter(Boolean).join(", ") || "Upgrades"} for a level {want.level} {want.cls}</h2>
+          <h2 className="heading text-lg">{[names.join(want.match === "any" ? " or " : " + "), want.type, want.slot].filter(Boolean).join(", ") || "Upgrades"} for a level {want.level} {want.cls}</h2>
           <p className="text-xs text-soft">
-            {names.length > 1 ? "Only gear that has all the stats you picked, most first." : names.length ? `Most ${names[0]} first.` : "Strongest item level first. Pick a stat to see only gear that has it."}
+            {names.length > 1 ? (want.match === "any" ? "Gear with at least one of the stats you picked. Pieces that have more of them come first." : "Only gear that has all the stats you picked, most first.") : names.length ? `Most ${names[0]} first.` : "Strongest item level first. Pick a stat to see only gear that has it."}
           </p>
         </div>
-        <div className="px-4"><Status error={error} loading={!data && loading} empty={!data?.items.length}>{names.length > 1 ? "Nothing has all of that together. Try fewer stats, or any slot." : "Nothing found. Try another stat, slot or type."}</Status></div>
+        <div className="px-4"><Status error={error} loading={!data && loading} empty={!data?.items.length}>{names.length > 1 && want.match === "all" ? "Nothing has all of that together. Try \"Any of these stats\", or any slot." : "Nothing found. Try another stat, slot or type."}</Status></div>
         {!!data?.items.length && !error && (
           <div className={`overflow-x-auto ${loading ? "opacity-60" : ""}`}>
             <table className="list">
