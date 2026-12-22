@@ -1,0 +1,44 @@
+{
+  "name": "mf-bids",
+  "productName": "MF Bids",
+  "version": "1.1.0",
+  "description": "Auction house prices, history and crafting profit for World of Warcraft Forever",
+  "author": "MFFlame",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.mjs",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1 -p 8770",
+    "build": "next build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "migrate:v0.1": "tsx scripts/migrate-from-0.1.ts",
+    "desktop": "npm run build && node scripts/prepare-desktop.mjs && electron .",
+    "dist": "npm run build && node scripts/prepare-desktop.mjs && electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "fengari": "^0.1.5",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.3",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
+  }
+}

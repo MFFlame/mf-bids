@@ -1,0 +1,17 @@
+node_modules/
+.next/
+.tools/
+build/
+release/
+*.tsbuildinfo
+next-env.d.ts
+
+# Private: your prices, settings and Blizzard key. Never upload these.
+data/pg/
+data/local/
+*.db
+*.db-*
+.env*
+!.env.example
+config.json
+blizzard-key.json

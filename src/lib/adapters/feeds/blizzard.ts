@@ -1,0 +1,116 @@
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { dataFolder } from "@/db";
+import { rateLimit } from "../../http";
+import type { AuctionFeed } from "../types";
+
+type Raw = { item: { id: number }; quantity: number; buyout?: number; unit_price?: number };
+const REGIONS = new Set(["us", "eu", "kr", "tw"]);
+
+/**
+ * The key saved on the Settings page (blizzard-key.json next to the database), else BLIZZARD_CLIENT_ID and
+ * BLIZZARD_CLIENT_SECRET, else a JSON file named by BLIZZARD_KEY_FILE.
+ * It stays on this PC: it is never sent to the page, written to a log or built into the app.
+ */
+const savedKey = () => path.join(dataFolder(), "blizzard-key.json");
+type Key = { id: string; secret: string };
+
+/** Reads client_id and client_secret from a JSON file. */
+function keyFrom(file: string): Key | null {
+  try {
+    const c = JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+    return typeof c.client_id === "string" && typeof c.client_secret === "string" && c.client_id && c.client_secret ? { id: c.client_id, secret: c.client_secret } : null;
+  } catch {
+    return null;
+  }
+}
+
+function readKey(): Key | null {
+  const { BLIZZARD_CLIENT_ID: id, BLIZZARD_CLIENT_SECRET: secret, BLIZZARD_KEY_FILE: file } = process.env;
+  return keyFrom(savedKey()) ?? (id && secret ? { id, secret } : file ? keyFrom(file) : null);
+}
+
+export const keyStatus = () => ({ ready: !!readKey(), saved: existsSync(savedKey()) });
+
+/** Tries the key with Blizzard first and keeps it only when it works. */
+export async function saveKey(from: Key | { file: string }) {
+  const key = "file" in from ? keyFrom(from.file) : from;
+  if (!key) throw new Error("That file holds no Blizzard key. It needs client_id and client_secret.");
+  const fresh = process.env.MF_BIDS_OFFLINE === "1" ? undefined : await requestToken(key);
+  mkdirSync(dataFolder(), { recursive: true });
+  writeFileSync(savedKey(), JSON.stringify({ client_id: key.id, client_secret: key.secret }), { mode: 0o600 });
+  token = fresh;
+}
+export function forgetKey() {
+  rmSync(savedKey(), { force: true });
+  token = undefined;
+}
+
+let token: { value: string; until: number } | undefined;
+
+async function accessToken(): Promise<string> {
+  if (token && Date.now() < token.until) return token.value;
+  const key = readKey();
+  if (!key) throw new Error("No Blizzard key is set up.");
+  token = await requestToken(key);
+  return token.value;
+}
+
+async function requestToken(key: Key) {
+  const r = await fetch("https://oauth.battle.net/token", {
+    method: "POST",
+    body: "grant_type=client_credentials",
+    headers: {
+      Authorization: "Basic " + Buffer.from(`${key.id}:${key.secret}`).toString("base64"),
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!r.ok) throw new Error(`Blizzard did not accept the key (${r.status}).`);
+  const d = (await r.json()) as { access_token: string; expires_in?: number };
+  return { value: d.access_token, until: Date.now() + ((d.expires_in ?? 3600) - 60) * 1000 };
+}
+
+/** An item's icon, or null when Blizzard has none. Uses the EU database; items are the same everywhere. */
+export async function itemIcon(id: number): Promise<{ fileId: number; url: string } | null> {
+  await rateLimit("eu.api.blizzard.com", 40); // Blizzard allows 100 a second and 36,000 an hour
+  const r = await fetch(`https://eu.api.blizzard.com/data/wow/media/item/${id}?namespace=static-forever-eu`, {
+    headers: { Authorization: `Bearer ${await accessToken()}` },
+    signal: AbortSignal.timeout(30000),
+  });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`Blizzard answered ${r.status}.`);
+  const icon = ((await r.json()) as { assets?: { key: string; value: string; file_data_id?: number }[] }).assets?.find((a) => a.key === "icon");
+  if (!icon?.file_data_id || new URL(icon.value).host !== "render.worldofwarcraft.com") return null;
+  return { fileId: icon.file_data_id, url: icon.value };
+}
+
+/** WoW Forever groups auctions by ruleset + auction house. Stackable goods are a second list, priced per unit. */
+export const blizzard: AuctionFeed = {
+  id: "blizzard",
+  label: "Blizzard (official)",
+  problem() {
+    if (process.env.MF_BIDS_OFFLINE === "1") return "Offline mode is on.";
+    return readKey() ? null : "No Blizzard key yet. Add one under Settings, or scan with the addon instead.";
+  },
+  async fetch(config) {
+    const region = String(config.region).toLowerCase();
+    if (!REGIONS.has(region)) throw new Error(`Unknown region: ${region}`);
+    const base = `https://${region}.api.blizzard.com/data/wow/ruleset/${Number(config.ruleset)}/auctions/${Number(config.auctionHouse)}`;
+    const auth = { Authorization: `Bearer ${await accessToken()}` };
+    const get = async (tail: string) => {
+      const r = await fetch(`${base}${tail}?namespace=dynamic-forever-${region}&locale=en_US`, { headers: auth, signal: AbortSignal.timeout(120000) });
+      if (!r.ok) throw new Error(`Blizzard answered ${r.status}.`);
+      return ((await r.json()) as { auctions?: Raw[] }).auctions ?? [];
+    };
+    const [gear, goods] = await Promise.all([get(""), get("/commodities")]);
+    const all = [...gear, ...goods];
+    const listings = all.flatMap((a) => {
+      const quantity = a.quantity || 1;
+      const unitPrice = a.unit_price ?? (a.buyout ?? 0) / quantity;
+      return unitPrice > 0 ? [{ itemId: a.item.id, unitPrice, quantity }] : [];
+    });
+    if (!listings.length) throw new Error("Blizzard sent an empty auction house, so nothing was saved.");
+    return { listings, summaries: [], named: [], skipped: all.length - listings.length, takenAt: new Date() };
+  },
+};

@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: ForeverScanner
+## Notes: Scans the auction house when you click the button and saves the prices for MF Bids.
+## Author: MF Bids
+## Version: 1.0.0
+## SavedVariables: ForeverScannerDB
+
+ForeverScanner.lua

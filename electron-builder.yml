@@ -1,0 +1,35 @@
+appId: com.mfflame.mfbids
+productName: MF Bids
+copyright: MFFlame. Not affiliated with Blizzard Entertainment or Wowhead.
+directories:
+  output: release
+  buildResources: electron/assets
+files:
+  - electron/*.{mjs,cjs,html}
+  - package.json
+extraResources:
+  - from: build/server
+    to: server
+    filter: ["**/*"]
+  # Named apart, because the packer leaves out node_modules folders by default.
+  - from: build/server/node_modules
+    to: server/node_modules
+    filter: ["**/*"]
+asar: true
+electronLanguages: [en-US]
+win:
+  target:
+    - { target: nsis, arch: x64 }
+    - { target: portable, arch: x64 }
+nsis:
+  oneClick: true # installs for the current user, without administrator rights
+  perMachine: false
+  artifactName: MF-Bids-Setup-${version}.${ext}
+  deleteAppDataOnUninstall: false # price history stays, also after uninstalling
+portable:
+  artifactName: MF-Bids-Portable-${version}.${ext}
+publish:
+  provider: github
+  owner: MFFlame
+  repo: mf-bids
+  releaseType: release

@@ -1,0 +1,75 @@
+# Builds the Windows app and publishes it on GitHub Releases, whenever a tag like v1.2.0 is pushed
+# (a new release made on the website does that too). Installed apps then offer the update.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # publish the release
+  id-token: write # sign the proof of origin
+  attestations: write
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-fund --no-audit
+
+      - name: Take the version from the tag
+        run: |
+          version="${TAG#v}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Use a tag like v1.2.0"; exit 1; }
+          npm version "$version" --no-git-tag-version --allow-same-version
+          node scripts/release-notes.mjs "$version" > notes.md
+
+      - run: npm run typecheck
+      - run: npm test
+
+      # Signs the .exe files when the repository has a certificate in its secrets.
+      # Without one the app still works, but Windows shows "Windows protected your PC" at the first install.
+      - name: Build and sign
+        env:
+          CERTIFICATE: ${{ secrets.CSC_LINK }}
+          CERTIFICATE_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        run: |
+          if [ -n "$CERTIFICATE" ]; then
+            export CSC_LINK="$CERTIFICATE" CSC_KEY_PASSWORD="$CERTIFICATE_PASSWORD"
+          else
+            echo "::warning::No signing certificate is set (CSC_LINK), so the .exe files are not signed."
+          fi
+          npm run dist
+
+      # A free, public proof that these files were built from this code. Check with: gh attestation verify <file> --repo <repo>
+      - name: Prove where the files come from
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: release/*.exe
+
+      # latest.yml is what the app reads to find updates. It goes up last, so nobody is offered a half-finished release.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l release/latest.yml
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --draft --verify-tag --title "MF Bids ${TAG#v}" --notes-file notes.md
+          gh release upload "$TAG" release/*.exe release/*.blockmap --clobber
+          gh release upload "$TAG" release/latest.yml --clobber
+          gh release edit "$TAG" --draft=false --latest --title "MF Bids ${TAG#v}" --notes-file notes.md

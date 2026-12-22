@@ -1,0 +1,376 @@
+{
+ "_about": "Best drop sources per recipe item, read from Wowhead's Forever item pages on 21 Dec 2026. Key: recipe item id.",
+ "279310": {
+  "recipe": "Greenhammer",
+  "drops": [
+   {
+    "who": "Crystal Revenant",
+    "where": "The Barrow Deeps",
+    "rate": "0.5",
+    "seen": 3,
+    "kills": 609,
+    "classic": false
+   },
+   {
+    "who": "Blackthorne Ranger",
+    "where": "Hyjal Summit",
+    "rate": "0.3",
+    "seen": 2,
+    "kills": 628,
+    "classic": false
+   },
+   {
+    "who": "Blackmaw Totemic",
+    "where": "The Barrow Deeps",
+    "rate": "0.3",
+    "seen": 1,
+    "kills": 347,
+    "classic": false
+   },
+   {
+    "who": "Blackmaw Ursa",
+    "where": "The Barrow Deeps",
+    "rate": "0.2",
+    "seen": 2,
+    "kills": 816,
+    "classic": false
+   },
+   {
+    "who": "Stone Giant",
+    "where": "Hyjal Summit",
+    "rate": "0.2",
+    "seen": 1,
+    "kills": 478,
+    "classic": false
+   }
+  ]
+ },
+ "279311": {
+  "recipe": "Evergreen Shield",
+  "drops": [
+   {
+    "who": "Blackmaw Ursa",
+    "where": "The Barrow Deeps",
+    "rate": "0.5",
+    "seen": 4,
+    "kills": 816,
+    "classic": false
+   },
+   {
+    "who": "Hoarfrost Revenant",
+    "where": "The Barrow Deeps",
+    "rate": "0.3",
+    "seen": 2,
+    "kills": 780,
+    "classic": false
+   },
+   {
+    "who": "Deepscar Brute",
+    "where": "The Barrow Deeps",
+    "rate": "0.2",
+    "seen": 3,
+    "kills": 1226,
+    "classic": false
+   },
+   {
+    "who": "Elder Frostsaber",
+    "where": "Hyjal Summit",
+    "rate": "0.2",
+    "seen": 1,
+    "kills": 408,
+    "classic": false
+   },
+   {
+    "who": "Forlorn Sentinel",
+    "where": "The Barrow Deeps",
+    "rate": "0.18",
+    "seen": 2,
+    "kills": 1142,
+    "classic": false
+   }
+  ]
+ },
+ "22389": {
+  "recipe": "Sageblade",
+  "drops": [
+   {
+    "who": "Tyranosaur",
+    "where": "The Shaper's Terrace",
+    "rate": "0.3",
+    "seen": 1,
+    "kills": 288,
+    "classic": false
+   }
+  ]
+ },
+ "279308": {
+  "recipe": "Ironwood Blade",
+  "drops": [
+   {
+    "who": "Fungal Brute",
+    "where": "The Barrow Deeps",
+    "rate": "0.4",
+    "seen": 1,
+    "kills": 224,
+    "classic": false
+   },
+   {
+    "who": "Fungal Abomination",
+    "where": "The Barrow Deeps",
+    "rate": "0.3",
+    "seen": 2,
+    "kills": 577,
+    "classic": false
+   },
+   {
+    "who": "Seeping Wretch",
+    "where": "Hyjal Summit",
+    "rate": "0.2",
+    "seen": 1,
+    "kills": 498,
+    "classic": false
+   },
+   {
+    "who": "Vor'danaar Huntress",
+    "where": "The Barrow Deeps",
+    "rate": "0.2",
+    "seen": 1,
+    "kills": 435,
+    "classic": false
+   },
+   {
+    "who": "Blackthorne Ranger",
+    "where": "Hyjal Summit",
+    "rate": "0.16",
+    "seen": 1,
+    "kills": 639,
+    "classic": false
+   }
+  ]
+ },
+ "279299": {
+  "recipe": "Idol of Swiftness",
+  "drops": [
+   {
+    "who": "Druid of the Talon",
+    "where": "Hyjal Summit",
+    "rate": "0.5",
+    "seen": 1,
+    "kills": 182,
+    "classic": false
+   },
+   {
+    "who": "Blackthorne Ranger",
+    "where": "Hyjal Summit",
+    "rate": "0.3",
+    "seen": 2,
+    "kills": 628,
+    "classic": false
+   },
+   {
+    "who": "Rotting Keeper",
+    "where": "Hyjal Summit",
+    "rate": "0.2",
+    "seen": 3,
+    "kills": 1440,
+    "classic": false
+   },
+   {
+    "who": "Stone Giant",
+    "where": "Hyjal Summit",
+    "rate": "0.2",
+    "seen": 1,
+    "kills": 478,
+    "classic": false
+   },
+   {
+    "who": "Blackmaw Shaman",
+    "where": "The Barrow Deeps",
+    "rate": "0.19",
+    "seen": 3,
+    "kills": 1564,
+    "classic": false
+   }
+  ]
+ },
+ "279300": {
+  "recipe": "Idol of the Ursine Twins",
+  "drops": [
+   {
+    "who": "Underdusk Frenzy",
+    "where": "Hyjal Summit",
+    "rate": "1.3",
+    "seen": 1,
+    "kills": 78,
+    "classic": false
+   },
+   {
+    "who": "Blackmaw Avenger",
+    "where": "The Barrow Deeps",
+    "rate": "0.6",
+    "seen": 1,
+    "kills": 160,
+    "classic": false
+   },
+   {
+    "who": "Hungering Felhound",
+    "where": "The Barrow Deeps",
+    "rate": "0.6",
+    "seen": 1,
+    "kills": 165,
+    "classic": false
+   },
+   {
+    "who": "Dryad",
+    "where": "Hyjal Summit",
+    "rate": "0.4",
+    "seen": 1,
+    "kills": 245,
+    "classic": false
+   },
+   {
+    "who": "Deathvenom Spider",
+    "where": "The Barrow Deeps",
+    "rate": "0.3",
+    "seen": 1,
+    "kills": 382,
+    "classic": false
+   }
+  ]
+ },
+ "279297": {
+  "recipe": "Libram of Infusion",
+  "drops": [
+   {
+    "who": "Nightsaber",
+    "where": "The Barrow Deeps",
+    "rate": "1.4",
+    "seen": 1,
+    "kills": 72,
+    "classic": false
+   },
+   {
+    "who": "Blackmaw Augur",
+    "where": "The Barrow Deeps",
+    "rate": "0.4",
+    "seen": 3,
+    "kills": 727,
+    "classic": false
+   },
+   {
+    "who": "Druid of the Claw",
+    "where": "Hyjal Summit",
+    "rate": "0.3",
+    "seen": 5,
+    "kills": 1904,
+    "classic": false
+   },
+   {
+    "who": "Blackthorne Ranger",
+    "where": "Hyjal Summit",
+    "rate": "0.3",
+    "seen": 2,
+    "kills": 628,
+    "classic": false
+   },
+   {
+    "who": "Blackmaw Totemic",
+    "where": "The Barrow Deeps",
+    "rate": "0.3",
+    "seen": 1,
+    "kills": 347,
+    "classic": false
+   }
+  ]
+ },
+ "279296": {
+  "recipe": "Steadfast Libram",
+  "drops": [
+   {
+    "who": "Elder Shardtooth",
+    "where": "Hyjal Summit",
+    "rate": "0.6",
+    "seen": 1,
+    "kills": 172,
+    "classic": false
+   },
+   {
+    "who": "Druid of the Talon",
+    "where": "Hyjal Summit",
+    "rate": "0.5",
+    "seen": 1,
+    "kills": 182,
+    "classic": false
+   },
+   {
+    "who": "Deepfrost Matriarch",
+    "where": "The Barrow Deeps",
+    "rate": "0.4",
+    "seen": 1,
+    "kills": 283,
+    "classic": false
+   },
+   {
+    "who": "Fel Imp",
+    "where": "The Barrow Deeps",
+    "rate": "0.3",
+    "seen": 2,
+    "kills": 575,
+    "classic": false
+   },
+   {
+    "who": "Frostsaber",
+    "where": "Hyjal Summit",
+    "rate": "0.3",
+    "seen": 2,
+    "kills": 720,
+    "classic": false
+   }
+  ]
+ },
+ "279295": {
+  "recipe": "Torch of Light",
+  "drops": [
+   {
+    "who": "Vor'danaar Huntress",
+    "where": "The Barrow Deeps",
+    "rate": "0.5",
+    "seen": 2,
+    "kills": 435,
+    "classic": false
+   },
+   {
+    "who": "Fungal Brute",
+    "where": "The Barrow Deeps",
+    "rate": "0.4",
+    "seen": 1,
+    "kills": 224,
+    "classic": false
+   },
+   {
+    "who": "Blackmaw Totemic",
+    "where": "The Barrow Deeps",
+    "rate": "0.3",
+    "seen": 1,
+    "kills": 347,
+    "classic": false
+   },
+   {
+    "who": "Vor'danaar Sentinel",
+    "where": "The Barrow Deeps",
+    "rate": "0.2",
+    "seen": 1,
+    "kills": 504,
+    "classic": false
+   },
+   {
+    "who": "Crystal Revenant",
+    "where": "The Barrow Deeps",
+    "rate": "0.16",
+    "seen": 1,
+    "kills": 609,
+    "classic": false
+   }
+  ]
+ }
+}
