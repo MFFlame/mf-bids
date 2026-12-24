@@ -1,6 +1,8 @@
 /** Offer against demand, in words. Used by the page only, on numbers the server worked out. */
 /** Under a full day of watching, one sale more or less changes everything, so the page says what was really seen. */
 export const ROUGH_HOURS = 24;
+/** From here on crafts are ranked by what sells, and not only by profit. */
+export const ENOUGH_HOURS = 3;
 export type Verdict = { label: string; tone: "good" | "ok" | "bad"; tip: string };
 
 export function verdict(forSale: number, soldPerDay: number, watched: number): Verdict {

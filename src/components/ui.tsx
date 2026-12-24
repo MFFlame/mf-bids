@@ -43,50 +43,56 @@ export function useApi<T>(url: string | null) {
 export function Money({ value, sign }: { value: number | null | undefined; sign?: boolean }) {
   if (value == null) return <span className="text-soft">-</span>;
   const m = splitMoney(value);
-  const parts = [["gold", m.gold, "#ffd100", "g"], ["silver", m.silver, "#c7c7cf", "s"], ["copper", m.copper, "#e08a4e", "c"]] as const;
-  // Copper on a price of many gold is noise.
-  const shown = parts.filter(([k, n]) => n > 0 && !(k === "copper" && m.gold >= 10));
+  const parts = [["gold", m.gold, "g"], ["silver", m.silver, "s"], ["copper", m.copper, "c"]] as const;
+  // Copper on a price of a few gold is noise, and so is silver on a price of a thousand.
+  const some = parts.filter(([k, n]) => n > 0 && !(k === "copper" && m.gold >= 1) && !(k === "silver" && m.gold >= 1000));
+  const shown = some.length ? some : [parts[2]];
   return (
     <span className={`tabular-nums whitespace-nowrap ${sign ? (value < 0 ? "text-bad" : "text-good") : ""}`} title={formatMoney(value)}>
-      {sign && value > 0 && "+"}
       {m.negative && "-"}
-      {(shown.length ? shown : [parts[2]]).map(([k, n, color, letter]) => (
-        <span key={k} className="ml-1 first:ml-0">
+      {shown.map(([k, n, coin], i) => (
+        <span key={k}>
           {n.toLocaleString("en-US")}
-          <span style={{ color }} className="font-semibold">{letter}</span>
+          <span className="sr-only"> {k} </span>
+          <i aria-hidden className={`coin ${coin} ${i === shown.length - 1 ? "last" : ""}`} />
         </span>
       ))}
     </span>
   );
 }
 
-export function Icon({ id, iconId, size = 32 }: { id: number; iconId: number | null; size?: number }) {
+/** eager: load at once, for the few icons that are always on the page. */
+export function Icon({ id, iconId, size = 32, eager }: { id: number; iconId: number | null; size?: number; eager?: boolean }) {
   const [bad, setBad] = useState(false);
   useEffect(() => setBad(false), [id, iconId]);
-  const box = "shrink-0 rounded border border-line bg-raised";
-  if (iconId == null || bad) return <span aria-hidden className={`${box} inline-grid place-items-center text-soft`} style={{ width: size, height: size }}>?</span>;
+  if (iconId == null || bad) return <span aria-hidden className="icon text-center text-soft" style={{ width: size, height: size, lineHeight: `${size - 4}px` }}>?</span>;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={`/api/icons/${iconId}`} alt="" width={size} height={size} loading="lazy" className={box} onError={() => setBad(true)} />;
+  return <img src={`/api/icons/${iconId}`} alt="" width={size} height={size} loading={eager ? "eager" : "lazy"} className="icon" onError={() => setBad(true)} />;
 }
 
-type Named = { id: number; name: string; quality: string; iconId: number | null };
-export function ItemLink({ item, size = 32, children }: { item: Named; size?: number; children?: ReactNode }) {
-  const { openItem } = useApp();
+export type Named = { id: number; name: string; quality: string; iconId: number | null };
+/** Icon and name. Pointing at it shows the item's text from the game. */
+export function ItemName({ item, size = 32, after, children }: { item: Named; size?: number; after?: ReactNode; children?: ReactNode }) {
   return (
-    <button type="button" onClick={() => openItem(item.id)} className="flex min-w-0 items-center gap-2 text-left hover:underline">
+    <span data-tip={item.id} className={`q-${item.quality} flex w-fit min-w-0 items-center gap-3 text-left`}>
       <Icon id={item.id} iconId={item.iconId} size={size} />
       <span className="min-w-0">
-        <span className={`q-${item.quality} font-medium`}>{item.name}</span>
-        {children && <span className="block text-xs text-soft">{children}</span>}
+        <span className="q-name font-semibold">{item.name}</span>{after}
+        {children && <span className="block text-[13px] text-soft">{children}</span>}
       </span>
-    </button>
+    </span>
   );
+}
+/** The same, and a click opens the item. */
+export function ItemLink(props: Parameters<typeof ItemName>[0]) {
+  const { openItem } = useApp();
+  return <button type="button" onClick={() => openItem(props.item.id)} className="block max-w-full hover:brightness-125"><ItemName {...props} /></button>;
 }
 
 /** Flips are left unmarked until their numbers can be trusted. */
 export function Flags({ price }: { price: Price | null }) {
   if (!price?.isDeal) return null;
-  return <span title="The cheapest one is at least 20% below its 7-day average" className="ml-1 rounded border border-good/60 px-1.5 py-0.5 text-xs whitespace-nowrap text-good">Deal</span>;
+  return <span title="The cheapest one is at least 20% below its 7-day average" className="ml-3 whitespace-nowrap text-good">Deal</span>;
 }
 
 /** Cheapest price against the 7-day average. Below average is good for a buyer. */
@@ -99,12 +105,12 @@ export function Change({ price }: { price: Price | null }) {
 
 export function Panel({ title, note, right, children, className = "" }: { title?: ReactNode; note?: ReactNode; right?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`panel p-4 ${className}`}>
+    <section className={`panel pt-4 ${className}`}>
       {(title || right) && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
-            {title && <h2 className="heading text-lg">{title}</h2>}
-            {note && <p className="text-xs text-soft">{note}</p>}
+            {title && <h2 className="heading text-xl">{title}</h2>}
+            {note && <p className="text-[13px] text-soft">{note}</p>}
           </div>
           {right}
         </div>
@@ -123,9 +129,9 @@ export function Status({ error, loading, empty, children }: { error?: string; lo
 
 export function Select({ label, value, onChange, options, any }: { label: string; value: string; onChange: (v: string) => void; options: readonly (string | [string, string])[]; any?: string }) {
   return (
-    <label className="flex flex-col gap-1 text-xs text-soft">
+    <label className="flex flex-col gap-1 text-[13px] text-soft">
       {label}
-      <select className="field text-sm" value={value} onChange={(e) => onChange(e.target.value)}>
+      <select className="field text-[15px] text-text" value={value} onChange={(e) => onChange(e.target.value)}>
         {any != null && <option value="">{any}</option>}
         {options.map((o) => {
           const [v, t] = typeof o === "string" ? [o, o] : o;
@@ -139,7 +145,7 @@ export function Select({ label, value, onChange, options, any }: { label: string
 export function Check({ label, checked, onChange, title }: { label: string; checked: boolean; onChange: (v: boolean) => void; title?: string }) {
   return (
     <label className="flex min-h-9 items-center gap-2" title={title}>
-      <input type="checkbox" className="size-4 accent-gold" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" className="size-[18px]" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       {label}
     </label>
   );

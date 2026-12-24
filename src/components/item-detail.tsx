@@ -1,11 +1,13 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { TooltipLine } from "@/db";
+import { sharesWait, waitHours, waitText } from "@/lib/cooldowns";
 import type { Margin } from "@/lib/craft";
 import { formatMoney, parseMoney } from "@/lib/money";
 import { PriceChart } from "./price-chart";
-import { Demand, SoldRate } from "./demand";
+import { SoldRate } from "./demand";
 import { useApp } from "./shell";
+import { GameText } from "./tooltip";
 import { ago, api, Change, Check, Flags, Icon, ItemLink, Money, Panel, pretty, Status, useApi, type Item } from "./ui";
 
 type Source = { id: number; kind: string; name: string | null; location: string | null; chance: number | null; side: string | null; note: string | null; price: number | null };
@@ -36,18 +38,18 @@ export function ItemDetail({ id }: { id: number }) {
   const p = item.price;
   return (
     <div className="space-y-4">
-      <header className="flex items-start gap-3">
+      <header className={`q-${item.quality} flex items-start gap-4 pr-24`}>
         <Icon id={item.id} iconId={item.iconId} size={56} />
         <div className="min-w-0 flex-1">
-          <h1 className={`q-${item.quality} text-xl font-semibold`}>{item.name}</h1>
+          <h1 className="q-name text-xl font-semibold">{item.name}</h1>
           <p className="text-soft">
             {[pretty(item.quality), item.type ?? item.category, item.slot, item.itemLevel && `item level ${item.itemLevel}`, item.requiredLevel && `needs level ${item.requiredLevel}`,
               item.bindType && { Pickup: "binds when picked up", Equip: "binds when equipped", Use: "binds when used", Quest: "quest item" }[item.bindType]].filter(Boolean).join(", ")}
           </p>
-          <p className="mt-1"><a className="text-gold underline" href={data.wowhead} target="_blank" rel="noreferrer">Check it on Wowhead.com</a><Flags price={p} /></p>
+          <p className="mt-1"><a className="link" href={data.wowhead} target="_blank" rel="noreferrer">Check it on Wowhead.com</a><Flags price={p} /></p>
         </div>
       </header>
-      {item.unobtainable && <p className="panel p-3 text-bad">You probably can&apos;t get this in Forever right now. It came from a raid that isn&apos;t in the game.</p>}
+      {item.unobtainable && <p className="text-bad">You probably can&apos;t get this in Forever right now. It came from a raid that isn&apos;t in the game.</p>}
 
       {data.crafting.map((c) => c.buying && <Craft key={c.buying.recipe.id} data={c} />)}
       <Panel title="Auction house" note={p ? `Seen ${ago(p.takenAt)}` : undefined}>
@@ -57,8 +59,7 @@ export function ItemDetail({ id }: { id: number }) {
             <Stat name="Cheapest"><Money value={p.minBuyout} /></Stat>
             <Stat name="Median" tip="Half of all units cost this or less"><Money value={p.median} /></Stat>
             <Stat name="For sale">{p.quantity.toLocaleString("en-US")}{p.listings ? <span className="text-xs text-soft"> in {p.listings} listings</span> : null}</Stat>
-            <Stat name="Sells" tip={`An estimate, from ${Math.round(data.watched)} hours of scans in the last 7 days`}><SoldRate perDay={item.soldPerDay} watched={data.watched} /></Stat>
-            <Stat name="Offer and demand"><Demand forSale={p.quantity} perDay={item.soldPerDay} watched={data.watched} /></Stat>
+            <Stat name="Sells per day" tip={`An estimate, from ${Math.round(data.watched)} hours of scans in the last 7 days`}><SoldRate perDay={item.soldPerDay} forSale={p.quantity} watched={data.watched} /></Stat>
             <Stat name="7-day average"><Money value={p.avg7} /></Stat>
             <Stat name="30-day average"><Money value={p.avg30} /></Stat>
             <Stat name="Price swings" tip="How far the price usually moves from its average">{p.volatility == null ? "-" : `${Math.round(p.volatility * 100)}%`}</Stat>
@@ -74,7 +75,7 @@ export function ItemDetail({ id }: { id: number }) {
       <Panel title="Price history"><PriceChart id={id} avg7={p?.avg7 ?? null} /></Panel>
       <Sources data={data} />
       <Watch item={item} />
-      {item.tooltip && <Panel title="In-game text"><GameTooltip lines={item.tooltip} /></Panel>}
+      {item.tooltip && <Panel title="In-game text"><div className="blue max-w-sm p-3 text-sm text-white"><GameText lines={item.tooltip} /></div></Panel>}
       {!!data.usedIn.length && (
         <Panel title="Used to craft" note="Best profit first">
           <ul className="grid gap-2 sm:grid-cols-2">
@@ -87,19 +88,7 @@ export function ItemDetail({ id }: { id: number }) {
 }
 
 function Stat({ name, tip, children }: { name: string; tip?: string; children: ReactNode }) {
-  return <div title={tip}><dt className="text-xs text-soft">{name}</dt><dd className="text-base">{children}</dd></div>;
-}
-
-const COINS: Record<string, [string, string]> = { g: ["g ", "#ffd100"], s: ["s ", "#c7c7cf"], c: ["c", "#e08a4e"] };
-const QUALITY = ["POOR", "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY"];
-function GameTooltip({ lines }: { lines: TooltipLine[] }) {
-  const piece = ([t, s]: [string, string], n: number) =>
-    COINS[s] ? <span key={n}>{t}<b style={{ color: COINS[s][1] }}>{COINS[s][0]}</b></span> : <span key={n} className={s === "q" ? "text-gold" : s ? `q-${QUALITY[Number(s[1])] ?? "COMMON"}` : ""}>{t}</span>;
-  return (
-    <div className="max-w-sm rounded border border-[#8d8d9b] bg-[#080a1a] p-3 text-white">
-      {lines.map((l, i) => <p key={i} className={`flex justify-between gap-4 ${i ? "" : "text-base"}`}><span>{l.l.map(piece)}</span>{!!l.r.length && <span>{l.r.map(piece)}</span>}</p>)}
-    </div>
-  );
+  return <div title={tip}><dt className="text-[13px] text-soft">{name}</dt><dd className="text-base">{children}</dd></div>;
 }
 
 /** Craft or buy, for any number of items. */
@@ -122,7 +111,7 @@ function Craft({ data }: { data: Crafting }) {
         <tbody>
           {m.reagents.map((g) => (
             <tr key={g.item.id}>
-              <td><ItemLink item={g.item} size={24}>{g.via === "vendor" ? "from a vendor" : g.via === "craft" ? "craft it" : g.via === "ah" && g.item.quantity < g.count * crafts ? `only ${g.item.quantity} for sale` : null}</ItemLink></td>
+              <td><ItemLink item={g.item} size={30}>{g.via === "vendor" ? "from a vendor" : g.via === "craft" ? "craft it" : g.via === "ah" && g.item.quantity < g.count * crafts ? `only ${g.item.quantity} for sale` : null}</ItemLink></td>
               <td className="num">{(g.count * crafts).toLocaleString("en-US")}</td>
               <td className="num"><Money value={g.unit} /></td>
               <td className="num"><Money value={g.total == null ? null : g.total * crafts} /></td>
@@ -142,6 +131,7 @@ function Craft({ data }: { data: Crafting }) {
           : m.cheaper ? <>Want it yourself? <b className="text-gold">{m.cheaper === "craft" ? "Craft it" : "Buy it"}</b>. It saves <Money value={m.saving} /> each.</> : null}
         {!m.reliable && m.profit != null && <span className="block text-soft">Careful: very few are for sale, or the price just jumped, so it may not sell for this much.</span>}
       </p>
+      {waitHours(r.name) != null && <p className="mt-2">You can make it {waitText(waitHours(r.name)!).toLowerCase()}.{sharesWait(r.name) && " Most transmutes share this wait."}</p>}
       <p className="mt-2 text-soft">
         {data.plan?.minBuyout ? <>Buy {data.plan.name} on the auction house from <Money value={data.plan.minBuyout} />. </> : null}
         {r.learn ? `Where to learn it: ${r.learn}` : data.plan?.minBuyout ? "" : "We don't know where to learn this recipe yet."}
@@ -176,7 +166,7 @@ function Sources({ data }: { data: Detail }) {
                 </li>
               ))}
             </ul>
-            {!all && list.length > 5 && <button type="button" className="mt-1 text-gold underline" onClick={() => setAll(true)}>Show all {list.length}</button>}
+            {!all && list.length > 5 && <button type="button" className="link mt-1" onClick={() => setAll(true)}>Show all {list.length}</button>}
           </div>
         );
       })}
@@ -224,7 +214,7 @@ function Watch({ item }: { item: Item }) {
         )}
         <label className="flex flex-col gap-1 text-xs text-soft">Buy at or below<input className="field w-32 text-sm" placeholder="no target" value={buy ?? text(saved?.buyBelow)} onChange={(e) => setBuy(e.target.value)} /></label>
         <label className="flex flex-col gap-1 text-xs text-soft">Sell at or above<input className="field w-32 text-sm" placeholder="no target" value={sell ?? text(saved?.sellAbove)} onChange={(e) => setSell(e.target.value)} /></label>
-        <button className="btn">{saved ? "Update" : "Watch"}</button>
+        <button className="btn">{saved ? "Save" : "Watch"}</button>
         {msg && <span role="status" className={msg[1] ? "text-good" : "text-bad"}>{msg[0]}</span>}
       </form>
     </Panel>

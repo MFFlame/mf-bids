@@ -44,10 +44,10 @@ export default function SettingsPage() {
   const { settings: s, watcher, addon, key, deposits } = data;
   const rate = deposits.rates[{ 12: 0, 24: 1, 48: 2 }[s.postHours]];
   return (
-    <div className="space-y-5">
-      <h1 className="heading text-2xl">Settings</h1>
+    <div className="space-y-6">
+      <h1 className="heading text-[21px]">Settings</h1>
       <Panel title="Updates"><CheckForUpdates /></Panel>
-      <div className="grid items-start gap-5 md:grid-cols-2">
+      <div className="grid items-start gap-x-10 gap-y-6 md:grid-cols-2">
         <Panel title="Prices from the game" note="With the ForeverScanner addon. No Blizzard key needed">
           <p className={watcher.folder ? "" : "text-bad"}>{watcher.folder ? <>WoW Forever: <span className="break-all">{watcher.folder}</span></> : "WoW Forever was not found. Choose the folder named World of Warcraft."}</p>
           <div className="mt-3 flex flex-wrap items-end gap-3">

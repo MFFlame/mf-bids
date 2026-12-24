@@ -40,7 +40,7 @@ function Hover({ active, payload, daily, profitOnly }: { active?: boolean; paylo
     <p className="flex items-center gap-2"><span className="h-0.5 w-3" style={{ background: color }} /><strong><Money value={value} sign={sign} /></strong> {name}</p>
   );
   return (
-    <div className="panel p-2 text-xs shadow-lg">
+    <div className="blue p-2.5 text-[13px]">
       <p className="mb-1 text-soft">{when(p.t, daily)}</p>
       {!profitOnly && (
         <>
@@ -87,8 +87,8 @@ export function PriceChart({ id, avg7 }: { id: number; avg7: number | null }) {
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        {RANGES.map(([r, name]) => <button key={r} type="button" className="btn" aria-pressed={range === r} onClick={() => setRange(r)}>{name}</button>)}
-        <button type="button" className="btn ml-auto" aria-pressed={table} onClick={() => setTable(!table)}>Table</button>
+        {RANGES.map(([r, name]) => <button key={r} type="button" className="chip" aria-pressed={range === r} onClick={() => setRange(r)}>{name}</button>)}
+        <button type="button" className="chip ml-auto" aria-pressed={table} onClick={() => setTable(!table)}>Table</button>
       </div>
       <Status error={error} loading={loading && !data} empty={!points.length}>No saved prices for this item in this period.</Status>
       {!!points.length && !error && (

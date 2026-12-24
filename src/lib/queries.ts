@@ -2,6 +2,8 @@ import { getDb, json, type Param, type TooltipLine } from "@/db";
 import { feeds } from "./adapters/feeds";
 import { computeMargin, unitCosts, type CraftRecipe, type Margin } from "./craft";
 import { craftItems, loadRecipes } from "./craft-data";
+import { waitHours } from "./cooldowns";
+import { ENOUGH_HOURS } from "./demand";
 import { checkAlerts, UserError } from "./ingest";
 import { wornBy, type ClassName } from "./gear";
 import { hoursWatched, perDay, salesSince, soldUnits } from "./sales";
@@ -124,8 +126,10 @@ export async function filterOptions(): Promise<Filters> {
   return value;
 }
 
+export const MARGIN_SORTS = ["profit", "margin", "change", "sold", "daily", "name", "cost", "get", "quantity"] as const;
+export type MarginSort = (typeof MARGIN_SORTS)[number];
 export type MarginQuery = {
-  house: string; profession?: string; cls?: ClassName; q?: string; craftMaterials?: boolean; reliable?: boolean; minProfit?: number; sort?: "profit" | "margin" | "change" | "sold" | "daily"; limit?: number; all?: boolean;
+  house: string; profession?: string; cls?: ClassName; q?: string; craftMaterials?: boolean; reliable?: boolean; minProfit?: number; sort?: MarginSort; dir?: "asc" | "desc"; limit?: number; all?: boolean;
   /** Keeps only the recipes this says yes to. */
   only?: (r: CraftRecipe) => boolean;
 };
@@ -134,9 +138,17 @@ export type MarginRow = Margin & {
   change: number | null;
   /** Items sold per day, by everyone together. Null while no sales are known. */
   sold: number | null;
-  /** Profit per item times items sold per day: what the whole market is worth. */
+  /** Hours before the same character can make it again. */
+  wait: number | null;
+  /** What one character can earn with it in a day: profit per item, times the items sold per day or the number it can make (20 crafts, fewer with a wait), whichever is lower. */
   daily: number | null;
 };
+
+/** Nobody makes thousands of one thing, however many sell. Without this limit, cheap goods that sell in bulk would always win. */
+const CRAFTS_A_DAY = 20;
+
+const sortValue = (m: MarginRow, sort: Exclude<MarginSort, "name">) =>
+  sort === "quantity" ? m.item.quantity : sort === "get" ? (m.revenue == null ? null : m.revenue - m.deposit) : m[sort];
 
 export async function getMargins(o: MarginQuery): Promise<{ margins: MarginRow[]; total: number; watched: number }> {
   const items = craftItems(o.house);
@@ -157,7 +169,9 @@ export async function getMargins(o: MarginQuery): Promise<{ margins: MarginRow[]
     fits = (item) => !no.has(item);
   }
   const q = o.q?.trim().toLowerCase();
-  const sort = o.sort ?? "profit";
+  // Ranking by sales needs some sales to go on.
+  const sort = o.sort === "daily" && watched < ENOUGH_HOURS ? "profit" : (o.sort ?? "profit");
+  const down = o.dir === "asc" ? -1 : 1;
   const list = recipes
     .filter((r) => (!o.only || o.only(r)) && (!o.profession || r.profession === o.profession) && (!q || r.name.toLowerCase().includes(q)) && (!fits || fits(r.itemId)) && (o.all || !r.unavailable))
     .map((r) => computeMargin(r, items, costs, fees))
@@ -165,9 +179,18 @@ export async function getMargins(o: MarginQuery): Promise<{ margins: MarginRow[]
     .map((m) => {
       const old = before.get(m.item.id);
       const sold = perDay(units.get(m.item.id), watched);
-      return { ...m, sold, daily: sold == null || m.profit == null || m.sellTo !== "ah" ? null : Math.round((m.profit / m.recipe.makes) * sold), change: old == null || m.profit == null ? null : Math.round(m.profit - old * m.recipe.makes) };
+      const wait = waitHours(m.recipe.name);
+      const most = m.recipe.makes * Math.min(CRAFTS_A_DAY, wait ? 24 / wait : Infinity);
+      return { ...m, sold, wait, daily: sold == null || m.profit == null || m.sellTo !== "ah" ? null : Math.round((m.profit / m.recipe.makes) * Math.min(sold, most)), change: old == null || m.profit == null ? null : Math.round(m.profit - old * m.recipe.makes) };
     })
-    .sort((a, b) => (b[sort] ?? -Infinity) - (a[sort] ?? -Infinity) || (b.profit ?? -Infinity) - (a.profit ?? -Infinity));
+    .sort((a, b) => {
+      const byProfit = (b.profit ?? -Infinity) - (a.profit ?? -Infinity);
+      if (sort === "name") return a.item.name.localeCompare(b.item.name) * -down || byProfit;
+      const [x, y] = [sortValue(a, sort), sortValue(b, sort)];
+      // Unknown numbers go last both ways.
+      if (x == null || y == null) return x === y ? byProfit : x == null ? 1 : -1;
+      return (y - x) * down || byProfit;
+    });
   return { margins: list.slice(0, o.limit ?? 100), total: list.length, watched };
 }
 

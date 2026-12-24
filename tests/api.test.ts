@@ -65,7 +65,29 @@ describe("/api/items", () => {
   });
 });
 
+describe("waiting times", () => {
+  it("belong to recipes in the catalog and read well", async () => {
+    const { waitHours, waitText } = await import("@/lib/cooldowns");
+    const names = getDb().all<{ name: string }>("SELECT DISTINCT name FROM recipes").map((r) => r.name).filter((n) => waitHours(n) != null);
+    expect(names).toHaveLength(16);
+    // A new transmute in the catalog needs a waiting time too.
+    expect(getDb().all<{ name: string }>("SELECT DISTINCT name FROM recipes WHERE name LIKE 'Transmute:%'").filter((r) => waitHours(r.name) == null)).toEqual([]);
+    expect([95, 47, 23, 2, 1, 1 / 6].map(waitText)).toEqual(["Once every 4 days", "Once every 2 days", "Once a day", "Once every 2 hours", "Once an hour", "Once every 10 minutes"]);
+  });
+});
+
 describe("/api/upgrades", () => {
+  it("splits gear for sale from the rest and names the best one per slot", async () => {
+    const get = async (q: string) => (await call(import("@/app/api/upgrades/route"), `/api/upgrades?house=${SAMPLE_HOUSE}&class=Warrior&limit=200&${q}`)).body;
+    const [ah, other, both] = [await get("slot=Head&from=ah&best=1"), await get("slot=Head&from=other"), await get("slot=Head")];
+    expect(ah.items.length).toBeGreaterThan(0);
+    expect(ah.items.every((x: Any) => x.price)).toBe(true);
+    expect(other.items.every((x: Any) => !x.price)).toBe(true);
+    expect(ah.total + other.total).toBe(both.total);
+    expect(ah.best.Head.id).toBe(ah.items[0].id);
+    expect(both.best).toBeUndefined();
+  });
+
   const find = async (q: string) => call(import("@/app/api/upgrades/route"), `/api/upgrades?house=${SAMPLE_HOUSE}&${q}`);
   it("only lists gear the class can use, with a way to get it", async () => {
     const { CLASSES } = await import("@/lib/gear");
@@ -133,6 +155,21 @@ describe("/api/margins", () => {
     }
     const p = body.margins.map((m: Any) => m.profit);
     expect(p).toEqual([...p].sort((a, b) => b - a));
+  });
+  it("sorts by any column, both ways", async () => {
+    const get = async (q: string) => (await call(import("@/app/api/margins/route"), `/api/margins?house=${SAMPLE_HOUSE}&limit=500&${q}`)).body.margins;
+    const cheap = (await get("sort=cost&dir=asc")).map((m: Any) => m.cost);
+    expect(cheap).toEqual([...cheap].sort((a, b) => a - b));
+    const most = (await get("sort=quantity")).map((m: Any) => m.item.quantity);
+    expect(most).toEqual([...most].sort((a, b) => b - a));
+    const names = (await get("sort=name&dir=asc")).map((m: Any) => m.item.name);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+    expect((await call(import("@/app/api/margins/route"), "/api/margins?sort=nope")).status).toBe(400);
+  });
+  it("counts a craft with a waiting time only as often as one character can make it", async () => {
+    const [m] = (await call(import("@/app/api/margins/route"), `/api/margins?house=${SAMPLE_HOUSE}&q=transmute: arcanite&all=1`)).body.margins;
+    expect(m.wait).toBe(47);
+    if (m.sold != null) expect(m.daily).toBe(Math.round((m.profit / m.recipe.makes) * Math.min(m.sold, (m.recipe.makes * 24) / 47)));
   });
 });
 

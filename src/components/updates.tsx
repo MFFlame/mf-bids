@@ -54,7 +54,7 @@ export function UpdateBanner() {
         {!busy && (
           <>
             {state.notes && <button type="button" className="btn" aria-expanded={notes} onClick={() => setNotes(!notes)}>What&apos;s new</button>}
-            <button type="button" className="btn font-semibold text-gold" onClick={() => void desktop.downloadAndRestart()}>{desktop.portable ? "Open the download page" : failed ? "Try again" : "Download & Restart"}</button>
+            <button type="button" className="btn" onClick={() => void desktop.downloadAndRestart()}>{desktop.portable ? "Open the download page" : failed ? "Try again" : "Download & Restart"}</button>
             <button type="button" className="btn" onClick={() => setHidden(state.version)}>Later</button>
           </>
         )}

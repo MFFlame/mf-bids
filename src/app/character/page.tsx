@@ -13,7 +13,7 @@ export default function CharacterPage() {
   const id = Number(useSearchParams().get("id")) || null;
   const { characters } = useApp();
   const old = id ? characters.find((c) => c.id === id) : undefined;
-  if (id && !old) return <p className="panel p-4">That character is gone. Use &quot;Add a character&quot; at the top to make a new one.</p>;
+  if (id && !old) return <p>That character is gone. Click the portrait at the top left to add a new one.</p>;
   return <CharacterForm key={id ?? "new"} old={old} />;
 }
 
@@ -64,31 +64,33 @@ function CharacterForm({ old }: { old?: Character }) {
   };
   const toggleStat = (s: string) => setStats((l) => (l.includes(s) ? l.filter((x) => x !== s) : [...l, s]));
   const statButtons = (list: string[]) => list.map((s) => (
-    <button key={s} type="button" className="btn min-h-8 px-2.5 py-1 text-[13px]" aria-pressed={stats.includes(s)} onClick={() => toggleStat(s)}>{STATS[s][0]}</button>
+    <button key={s} type="button" className="chip" aria-pressed={stats.includes(s)} onClick={() => toggleStat(s)}>{STATS[s][0]}</button>
   ));
 
   return (
-    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save(); }}>
+    <form className="space-y-6" onSubmit={(e) => { e.preventDefault(); save(); }}>
       <div>
-        <h1 className="heading text-2xl">{old ? `Change ${old.name}` : "Add a character"}</h1>
-        <p className="text-soft">MF Bids then shows only what fits this character. You can switch back to everything at the top.</p>
+        <h1 className="heading text-[21px]">{old ? `Change ${old.name}` : "Add a character"}</h1>
+        <p className="text-soft">MF Bids then shows only what fits this character. Click the portrait at the top left to switch back to everything.</p>
       </div>
 
-      <section className="panel space-y-4 p-4">
+      <section className="panel space-y-4 pt-4">
         <div className="flex flex-wrap gap-4">
           <label className="block font-semibold">Name<input className="field mt-1.5 block w-64 max-w-full font-normal" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} /></label>
           <label className="block font-semibold">Level<input type="number" min={1} max={60} className="field mt-1.5 block w-24 font-normal" value={level} onChange={(e) => setLevel(e.target.value)} /></label>
         </div>
-        <ClassButtons
-          value={cls}
-          onChange={(c) => {
-            setCls(c);
-            if (c) setStats(stats.filter((s) => CLASS_STATS[c].includes(s) || RESIST.includes(s)));
-          }}
-        />
+        <Buttons label={cls ? `Class: ${cls}` : "Class"}>
+          <ClassButtons
+            value={cls}
+            onChange={(c) => {
+              setCls(c);
+              if (c) setStats(stats.filter((s) => CLASS_STATS[c].includes(s) || RESIST.includes(s)));
+            }}
+          />
+        </Buttons>
       </section>
 
-      <section className="panel space-y-3 p-4">
+      <section className="panel space-y-3 pt-4">
         <Heading title="Professions">Pick each one this character has. Herbalism and Skinning have no crafts, so they are not listed.</Heading>
         <ProfessionButtons value={professions} options={filters.professions} onChange={(p) => setProfessions((l) => (l.includes(p) ? l.filter((x) => x !== p) : [...l, p].sort()))} />
       </section>
@@ -104,7 +106,7 @@ function CharacterForm({ old }: { old?: Character }) {
         />
       ))}
 
-      <section className="panel space-y-3 p-4">
+      <section className="panel space-y-3 pt-4">
         <Heading title="Gear upgrades (optional)" />
         <Check label="Show gear upgrades for this character" checked={upgrades} onChange={setUpgrades} />
         {upgrades && (cls ? (
@@ -117,7 +119,7 @@ function CharacterForm({ old }: { old?: Character }) {
 
       {error && <p role="alert" className="text-bad">{error}</p>}
       <div className="flex flex-wrap items-center gap-3">
-        <button className="btn border-gold text-gold" disabled={busy}>{busy ? "Saving..." : old ? "Save changes" : "Save character"}</button>
+        <button className="btn" disabled={busy}>{busy ? "Saving..." : old ? "Save changes" : "Save character"}</button>
         <button type="button" className="btn" onClick={() => router.back()}>Cancel</button>
         {old && <button type="button" className="btn ml-auto" disabled={busy} onClick={remove}>Delete character</button>}
       </div>
@@ -142,10 +144,10 @@ function ProfessionCard({ profession, skill, onSkill, ticked, onChange }: { prof
   const q = text.trim().toLowerCase();
   const shown = recipes.filter((r) => r.name.toLowerCase().includes(q));
   return (
-    <section className="panel space-y-4 p-4" aria-label={profession}>
+    <section className="panel space-y-4 pt-4" aria-label={profession}>
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
         <div>
-          <h2 className="heading text-lg">{profession}</h2>
+          <h2 className="heading text-xl">{profession}</h2>
           <label className="mt-1 block font-semibold">
             Skill level (1 to {MAX_SKILL})
             <input type="number" min={1} max={MAX_SKILL} className="field mt-1.5 block w-28 font-normal" value={skill} onChange={(e) => onSkill(e.target.value)} />
@@ -183,7 +185,7 @@ function ProfessionCard({ profession, skill, onSkill, ticked, onChange }: { prof
             onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
           />
           {shown.length ? (
-            <ul aria-label={`All ${profession} recipes`} className={`${GRID} max-h-96 overflow-y-auto rounded border border-line p-2`}>
+            <ul aria-label={`All ${profession} recipes`} className={`${GRID} max-h-96 overflow-y-auto`}>
               {shown.map((r) => (
                 <RecipeRow key={r.key} r={r} checked={ticked.has(r.key) || fromTrainer(r)} fixed={fromTrainer(r)} onChange={(on) => onChange([r.key], on)}>
                   {[r.skill && `${r.skillAbout ? "about skill" : "skill"} ${r.skill}`, fromTrainer(r) ? "added for you" : r.trainer && "from a trainer"].filter(Boolean).join(", ")}
@@ -205,18 +207,18 @@ function RecipeRow({ r, checked, fixed, onChange, children }: { r: RecipeChoice;
   return (
     <li>
       <label className={`flex min-h-11 items-center gap-2 rounded px-2 py-1 ${fixed ? "cursor-not-allowed" : "cursor-pointer hover:bg-raised"}`} title={r.learn ?? undefined}>
-        <input type="checkbox" className="size-4 shrink-0 accent-gold" checked={checked} disabled={fixed} onChange={(e) => onChange(e.target.checked)} />
+        <input type="checkbox" className="size-[18px] shrink-0" checked={checked} disabled={fixed} onChange={(e) => onChange(e.target.checked)} />
         <Icon id={r.itemId} iconId={r.iconId} size={28} />
-        <span className="min-w-0"><span className={`q-${r.quality}`}>{r.name}</span><span className="block text-xs text-soft">{children}</span></span>
+        <span className="min-w-0"><span className={`q-${r.quality} q-name`}>{r.name}</span><span className="block text-xs text-soft">{children}</span></span>
       </label>
     </li>
   );
 }
 
 function Heading({ title, children }: { title: string; children?: ReactNode }) {
-  return <div><h2 className="heading text-lg">{title}</h2>{children && <p className="text-soft">{children}</p>}</div>;
+  return <div><h2 className="heading text-xl">{title}</h2>{children && <p className="text-soft">{children}</p>}</div>;
 }
 
 function Buttons({ label, children }: { label: string; children: ReactNode }) {
-  return <div role="group" aria-label={label}><p className="mb-1.5 font-semibold">{label}</p><div className="flex flex-wrap gap-1.5">{children}</div></div>;
+  return <div role="group" aria-label={label}><p className="mb-1.5 font-semibold">{label}</p><div className="flex flex-wrap gap-2">{children}</div></div>;
 }

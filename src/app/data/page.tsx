@@ -37,10 +37,10 @@ export default function Data() {
     void run(() => api<Result>("/api/ah/snapshots", "POST", form));
   };
   return (
-    <div className="space-y-5">
-      <h1 className="heading text-2xl">Scans</h1>
-      {msg && <p role="status" className={`panel p-3 ${msg[1] ? "text-good" : "text-bad"}`}>{msg[0]}</p>}
-      <div className="grid items-start gap-5 md:grid-cols-2">
+    <div className="space-y-6">
+      <h1 className="heading text-[21px]">Scans</h1>
+      {msg && <p role="status" className={`${msg[1] ? "text-good" : "text-bad"}`}>{msg[0]}</p>}
+      <div className="grid items-start gap-x-10 gap-y-6 md:grid-cols-2">
         <Panel title="Live prices">
           <p className="mb-3">
             {!house ? "..." : house.feedProblem ? house.feedProblem === "Upload only" ? "This auction house has no live feed. Upload a scan instead." : house.feedProblem
@@ -48,7 +48,7 @@ export default function Data() {
           </p>
           <button type="button" className="btn" disabled={busy || !house || !!house.feedProblem} onClick={() => run(() => api<Result>("/api/ah/fetch", "POST", { house: house!.id }))}>{busy ? "Working..." : "Get prices now"}</button>
         </Panel>
-        <Panel title="Upload a scan" note="CSV, JSON or an addon's .lua file, added to the auction house chosen at the top">
+        <Panel title="Upload a scan" note="CSV, JSON or an addon's .lua file, added to the auction house chosen under Menu">
           <form className="space-y-3" onSubmit={upload}>
             <input ref={file} type="file" accept=".csv,.tsv,.txt,.json,.lua" aria-label="Scan file" className="field w-full" />
             <Check label="This is a scan of the whole auction house" checked={complete} onChange={setComplete} title="Items missing from the file will count as not for sale" />
@@ -85,14 +85,14 @@ function NewHouse() {
   const add = (e: FormEvent) => {
     e.preventDefault();
     const num = (s: string) => (s ? Number(s) : undefined);
-    api("/api/houses", "POST", { ...f, ruleset: num(f.ruleset), auctionHouse: num(f.auctionHouse) }).then(() => { setMsg(["Added. Pick it at the top of the page.", true]); changed(); }, (x: Error) => setMsg([x.message, false]));
+    api("/api/houses", "POST", { ...f, ruleset: num(f.ruleset), auctionHouse: num(f.auctionHouse) }).then(() => { setMsg(["Added. Pick it under Menu.", true]); changed(); }, (x: Error) => setMsg([x.message, false]));
   };
   const input = (k: "realm" | "ruleset" | "auctionHouse", label: string, hint: string) => (
     <label className="flex flex-col gap-1 text-xs text-soft">{label}<input className="field w-44 text-sm" placeholder={hint} value={f[k]} required={k === "realm"} inputMode={k === "realm" ? "text" : "numeric"} onChange={(e) => set(k)(k === "realm" ? e.target.value : e.target.value.replace(/\D/g, ""))} /></label>
   );
   return (
-    <details className="panel p-4">
-      <summary className="heading text-lg">Add another auction house</summary>
+    <details className="panel pt-4">
+      <summary className="heading text-xl">Add another auction house</summary>
       <form className="mt-3 flex flex-wrap items-end gap-3" onSubmit={add}>
         <Select label="Region" value={f.region} onChange={set("region")} options={["EU", "US", "KR", "TW"]} />
         {input("realm", "Ruleset or realm", "Hardcore ruleset")}

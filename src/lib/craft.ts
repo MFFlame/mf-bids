@@ -84,7 +84,7 @@ export function computeMargin(r: CraftRecipe, items: Map<number, CraftItem>, cos
   const profit = cost != null && revenue != null ? revenue - deposit - cost : null;
   const unitCost = cost == null ? null : Math.round(cost / r.makes);
   const limits = reagents.filter((g) => g.via === "ah").map((g) => Math.floor(g.item.quantity / g.count));
-  const spike = item.avg7 != null && item.historyDays >= 3 && item.market != null && item.market > item.avg7 * 2;
+  const spike = item.avg7 != null && item.market != null && item.market > item.avg7 * 2;
   return {
     recipe: { id: r.id, name: r.name, itemId: r.itemId, profession: r.profession, makes: r.makes, planItemId: r.planItemId, requires: r.requires, learn: r.learn, unavailable: r.unavailable },
     item, reagents, missing, cost, unitCost, revenue, deposit, sellTo, profit,

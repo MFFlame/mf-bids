@@ -1,7 +1,10 @@
 import { getDb, json } from "@/db";
 import { ARMOR, ARMOR_TYPES, BODY_SLOTS, WRONG_STATS, type ClassName } from "./gear";
 
-export type UpgradeQuery = { house: string; cls: ClassName; level: number; slot?: string; type?: string; stats?: string[]; match?: "all" | "any"; limit?: number };
+export type UpgradeQuery = { house: string; cls: ClassName; level: number; slot?: string; type?: string; stats?: string[]; match?: "all" | "any"; limit?: number;
+  /** ah: only what is for sale now. other: only what is not. */
+  from?: "ah" | "other";
+};
 export type Upgrade = {
   id: number; name: string; quality: string; iconId: number; slot: string; type: string | null; requiredLevel: number | null; stats: Record<string, number>; how: string;
   price: { minBuyout: number; market: number; quantity: number } | null;
@@ -19,6 +22,19 @@ const QUALITY_BONUS: Record<string, number> = { UNCOMMON: 0, RARE: 6, EPIC: 12, 
  * Without: strongest item level first, in the class's best armor. `types` are the kinds to choose from for this class and slot.
  */
 export function findUpgrades(o: UpgradeQuery): { items: Upgrade[]; total: number; types: string[] } {
+  const { found, types } = search(o);
+  const list = o.from ? found.filter((x) => (x.price != null) === (o.from === "ah")) : found;
+  return { items: list.slice(0, o.limit ?? 60), total: list.length, types };
+}
+
+/** The best piece for sale in each slot. */
+export function bestPerSlot(o: Omit<UpgradeQuery, "slot" | "type" | "from" | "limit">): Record<string, Upgrade> {
+  const best: Record<string, Upgrade> = {};
+  for (const x of search(o).found) if (x.price) best[x.slot] ??= x;
+  return best;
+}
+
+function search(o: UpgradeQuery): { found: Upgrade[]; types: string[] } {
   const db = getDb();
   const wanted = o.stats ?? [];
   const side = db.get<{ faction: string }>("SELECT faction FROM auction_houses WHERE id = ?", o.house)?.faction;
@@ -66,10 +82,9 @@ export function findUpgrades(o: UpgradeQuery): { items: Upgrade[]; total: number
       ...x, other: wrong.some((s) => s in x.stats) ? 1 : 0, fit: wanted.reduce((n, w) => n + (x.stats[w] ?? 0) / most[w], 0), rank: (x.r.item_level ?? 0) + QUALITY_BONUS[x.r.quality],
     }))
     .sort((a, b) => a.other - b.other || b.fit - a.fit || b.rank - a.rank || a.r.name.localeCompare(b.r.name))
-    .slice(0, o.limit ?? 60)
     .map(({ r, way, stats }) => ({
       id: r.id, name: r.name, quality: r.quality, iconId: r.icon_id ?? -r.id, slot: r.slot, type: r.type, requiredLevel: r.required_level, stats, how: way,
       price: r.min_buyout == null ? null : { minBuyout: r.min_buyout, market: r.market, quantity: r.quantity },
     }));
-  return { items, total: found.length, types };
+  return { found: items, types };
 }

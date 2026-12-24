@@ -2,7 +2,7 @@ import { z } from "zod";
 import { flag, idSchema, query, route } from "@/lib/api";
 import { getCharacter, recipeFilter } from "@/lib/characters";
 import { CLASSES } from "@/lib/gear";
-import { getMargins, houseOr } from "@/lib/queries";
+import { getMargins, houseOr, MARGIN_SORTS } from "@/lib/queries";
 
 const schema = z.object({
   house: z.string().optional(),
@@ -12,7 +12,8 @@ const schema = z.object({
   craftMaterials: flag.optional(),
   reliable: flag.optional(),
   minProfit: z.coerce.number().int().optional(),
-  sort: z.enum(["profit", "margin", "change", "sold", "daily"]).optional(),
+  sort: z.enum(MARGIN_SORTS).optional(),
+  dir: z.enum(["asc", "desc"]).optional(),
   limit: z.coerce.number().int().min(1).max(500).optional(),
   all: flag.optional(),
   /** Only what this character can craft; ticked leaves out the recipes it does not know. */

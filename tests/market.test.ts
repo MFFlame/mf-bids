@@ -91,6 +91,7 @@ describe("market", () => {
     expect(margins.some((m) => m.item.name === "Lionheart Helm")).toBe(false);
     const { margins: w } = await getMargins({ house: SAMPLE_HOUSE, profession: "Blacksmithing", cls: "Warrior", q: "lionheart helm" });
     expect(w[0]).toMatchObject({ item: { name: "Lionheart Helm" }, sold: expect.any(Number) });
-    expect(w[0].daily).toBe(Math.round((w[0].profit! / w[0].recipe.makes) * w[0].sold!));
+    expect(w[0].daily).toBe(Math.round((w[0].profit! / w[0].recipe.makes) * Math.min(w[0].sold!, 20 * w[0].recipe.makes)));
+    expect(w[0].wait).toBeNull();
   });
 });

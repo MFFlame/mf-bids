@@ -17,8 +17,8 @@ export default function Watchlists() {
   const all = alerts.data?.alerts ?? [];
   const unseen = all.filter((a) => !a.seen).map((a) => a.id);
   return (
-    <div className="space-y-5">
-      <h1 className="heading text-2xl">Watchlists</h1>
+    <div className="space-y-6">
+      <h1 className="heading text-[21px]">Watchlists</h1>
       {error && <p role="alert" className="text-bad">{error}</p>}
       <Panel title="Alerts" right={!!unseen.length && <button type="button" className="btn" onClick={() => run(api("/api/alerts", "PATCH", { ids: unseen }))}>Mark all as seen</button>}>
         <Status error={alerts.error} loading={!alerts.data} empty={!all.length}>No alerts yet. Prices are checked after every scan.</Status>
@@ -63,7 +63,7 @@ export default function Watchlists() {
           )}
         </Panel>
       ))}
-      <form className="flex items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (name.trim()) void run(api("/api/watchlists", "POST", { name }).then(() => setName(""))); }}>
+      <form className="panel flex items-end gap-3 pt-4" onSubmit={(e) => { e.preventDefault(); if (name.trim()) void run(api("/api/watchlists", "POST", { name }).then(() => setName(""))); }}>
         <label className="flex flex-col gap-1 text-xs text-soft">New watchlist<input className="field text-sm" maxLength={60} placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} /></label>
         <button className="btn" disabled={!name.trim()}>Add</button>
       </form>

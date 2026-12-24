@@ -3,8 +3,10 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Character } from "@/lib/characters";
+import { CLASS_ICONS } from "./class-icons";
 import { ItemDetail } from "./item-detail";
-import { ago, api } from "./ui";
+import { Tooltips } from "./tooltip";
+import { ago, api, Icon } from "./ui";
 import { UpdateBanner } from "./updates";
 
 export type House = {
@@ -24,9 +26,11 @@ const none: Filters = { categories: [], slots: [], professions: [], classes: [],
 const Ctx = createContext<App>({ house: null, houses: [], filters: none, openItem: () => {}, version: 0, changed: () => {}, characters: [], character: null, saveCharacters: async () => {} });
 export const useApp = () => useContext(Ctx);
 
-/** Flipping for Profit joins these once its numbers can be trusted. */
-const MAIN = [["/", "Crafting for Profit"], ["/upgrades", "Class Upgrades"]] as const;
-const MORE = [["/items", "Items & prices"], ["/watchlists", "Watchlists"], ["/data", "Scans"], ["/settings", "Settings"]] as const;
+/** Name and icon. Flipping for Profit joins these once its numbers can be trusted. */
+const MAIN = [["/", "Crafting for Profit", 133057], ["/upgrades", "Class Upgrades", 133138], ["/items", "Check Prices", 133217]] as const;
+const MORE = [["/watchlists", "Watchlists"], ["/data", "Scans"], ["/settings", "Settings"]] as const;
+/** A book from the bundled icons, for "all of them". */
+export const ALL_ICON = 133745;
 
 /** Pages this character has no use for. */
 const isHidden = (c: Character | null, path: string) => !!c && ((path === "/" && !c.professions.length) || (path === "/upgrades" && !c.upgrades));
@@ -122,66 +126,132 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <Ctx value={app}>
       <UpdateBanner />
-      <header className="border-b border-trim bg-panel">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <Link href={homeOf(character)} className="heading text-2xl">MF Bids</Link>
-          <nav aria-label="More" className="flex flex-wrap gap-1">
-            {MORE.map(([href, name]) => {
-              const on = isOn(href);
-              return (
-                <Link key={href} href={href} aria-current={on ? "page" : undefined} className={`rounded px-3 py-1.5 hover:text-gold ${on ? "bg-raised text-gold" : ""}`}>
-                  {name}
-                  {href === "/watchlists" && unseen > 0 && <span className="ml-1.5 rounded-full bg-gold px-1.5 text-xs font-bold text-ink" title={`${unseen} new alerts`}>{unseen}</span>}
-                </Link>
-              );
-            })}
+      <div className="px-2 sm:px-8">
+        <div className="frame">
+          <Corners />
+          <p className="nameplate heading">MF Bids</p>
+          <Portrait characters={characters} character={character} onPick={(id) => {
+            showAs(id);
+            // The pages of the last character may not fit this one.
+            router.push(path === "/character" ? homeOf(characters.find((c) => c.id === id) ?? null) : path);
+          }} />
+          <div className="absolute top-[18px] right-3.5 sm:right-6">
+            <Dropdown label={<>Menu{unseen > 0 && <span className="ml-2 rounded-full bg-gold px-1.5 font-sans text-xs text-ink" title={`${unseen} new alerts`}>{unseen}</span>}</>} className="btn" place="right-0 mt-2">
+              <nav aria-label="Menu">
+                {MORE.map(([href, name]) => <Link key={href} href={href} aria-current={isOn(href) ? "page" : undefined}>{name}{href === "/watchlists" && unseen > 0 && ` (${unseen} new)`}</Link>)}
+              </nav>
+              <label className="mt-1 block border-t border-line px-3 pt-2.5 pb-2 text-[13px] text-soft">
+                Auction house
+                <select
+                  className="field mt-1 block w-full text-[15px] text-text"
+                  value={houseId ?? ""}
+                  onChange={(e) => {
+                    setHouseId(e.target.value);
+                    localStorage.setItem("mf-bids-house", e.target.value);
+                  }}
+                >
+                  {houses.map((h) => <option key={h.id} value={h.id}>{h.isSample ? h.realm : `${h.region} ${h.realm} ${h.faction}`}</option>)}
+                </select>
+              </label>
+            </Dropdown>
+          </div>
+          <nav aria-label="Main" className="mb-7 grid auto-cols-fr grid-flow-col gap-2 sm:gap-3.5">
+            {MAIN.filter(([href]) => !isHidden(character, href)).map(([href, name, icon]) => (
+              <Link key={href} href={href} aria-current={isOn(href) ? "page" : undefined} className="tile flex items-center justify-center gap-3.5 px-2 py-3 text-center font-display text-lg font-bold text-parch [text-shadow:0_1px_2px_#000] max-sm:flex-col max-sm:gap-2 max-sm:text-sm">
+                <Icon id={icon} iconId={icon} size={42} eager />{name}
+              </Link>
+            ))}
           </nav>
-          <label className="ml-auto flex items-center gap-2 text-xs text-soft max-sm:ml-0">
-            Auction house
-            <select
-              className="field max-w-64 text-sm"
-              value={houseId ?? ""}
-              onChange={(e) => {
-                setHouseId(e.target.value);
-                localStorage.setItem("mf-bids-house", e.target.value);
-              }}
-            >
-              {houses.map((h) => <option key={h.id} value={h.id}>{h.isSample ? h.realm : `${h.region} ${h.realm} ${h.faction}`}</option>)}
-            </select>
-          </label>
+          <main>
+            {house?.isSample && <p className="mb-5 text-center text-bad">These are demo prices. They are made up, so do not trade on them.</p>}
+            {error ? <p role="alert" className="py-4 text-bad">{error}</p> : !people || hidden ? <p className="py-4 text-soft">Loading...</p> : <Fragment key={`${character?.id}-${people.edit}`}>{children}</Fragment>}
+          </main>
+          {house && !error && <p className="mt-7 text-[13px] text-soft">Prices from {ago(house.lastScan)}. Profits already have the auction house&apos;s cut and expected deposits taken off.</p>}
         </div>
-        <div className="mx-auto flex max-w-7xl flex-wrap-reverse items-end justify-between gap-x-6 gap-y-2 px-4">
-        <nav aria-label="Main" className="flex flex-wrap gap-2">
-          {MAIN.filter(([href]) => !isHidden(character, href)).map(([href, name]) => (
-            <Link key={href} href={href} aria-current={isOn(href) ? "page" : undefined} className={`heading rounded-t border border-b-0 px-5 py-2.5 text-lg max-sm:px-3 max-sm:text-base ${isOn(href) ? "border-trim bg-raised" : "border-line opacity-70 hover:opacity-100"}`}>{name}</Link>
-          ))}
-        </nav>
-        <div className="flex flex-wrap items-center gap-2 pb-2">
-          {!!characters.length && (
-            <label className="flex items-center gap-2 text-xs text-soft">
-              Character
-              <select className="field max-w-64 text-sm" value={character?.id ?? ""} onChange={(e) => showAs(Number(e.target.value) || null)}>
-                <option value="">Everyone (show everything)</option>
-                {characters.map((c) => <option key={c.id} value={c.id}>{c.name}, level {c.level} {c.cls}</option>)}
-              </select>
-            </label>
-          )}
-          {character && <Link href={`/character?id=${character.id}`} className="btn">Change</Link>}
-          <Link href="/character" className="btn">Add a character</Link>
-        </div>
-        </div>
-      </header>
-      {house?.isSample && <p className="bg-[#3a2c10] px-4 py-2 text-center">These are demo prices. They are made up, so do not trade on them.</p>}
-      <main className="mx-auto max-w-7xl px-4 py-5">
-        {error ? <p role="alert" className="panel p-4 text-bad">{error}</p> : !people || hidden ? <p className="py-4 text-soft">Loading...</p> : <Fragment key={`${character?.id}-${people.edit}`}>{children}</Fragment>}
-        {house && !error && <p className="mt-6 text-xs text-soft">Last scan: {ago(house.lastScan)}. Profits already have the auction house&apos;s cut and expected deposits taken off.</p>}
-      </main>
-      {shown && house && <Drawer id={shown} onClose={() => setItem(null)} />}
+      </div>
+      {shown && house && <ItemWindow id={shown} onClose={() => setItem(null)} />}
+      <Tooltips />
     </Ctx>
   );
 }
 
-function Drawer({ id, onClose }: { id: number; onClose: () => void }) {
+/** Who the pages are shown for, like your own portrait in the game. */
+function Portrait({ characters, character, onPick }: { characters: Character[]; character: Character | null; onPick: (id: number | null) => void }) {
+  const face = (
+    <>
+      <span className="face">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={character ? CLASS_ICONS[character.cls] : `/api/icons/${ALL_ICON}`} alt="" />
+        {character && <span className="level" aria-label={`Level ${character.level}`}>{character.level}</span>}
+      </span>
+      <span className="plate">
+        <span className="block truncate font-semibold text-gold">{character?.name ?? "Everyone"}</span>
+        <span className="block text-[13px] text-soft">{character ? character.cls : "Click to add a character"}</span>
+      </span>
+    </>
+  );
+  return (
+    <div className="absolute -top-[34px] -left-2 z-3 sm:-left-[26px]">
+      <Dropdown label={face} name={`Character: ${character?.name ?? "Everyone"}`} className="portrait" place="left-20 -mt-4">
+        {characters.length > 0 && [null, ...characters].map((c) => (
+          <button key={c?.id ?? 0} type="button" aria-current={(c?.id ?? null) === (character?.id ?? null) || undefined} onClick={() => onPick(c?.id ?? null)}>
+            {c?.name ?? "Everyone"}<span className="block text-[13px] text-soft">{c ? `Level ${c.level} ${c.cls}` : "Shows everything"}</span>
+          </button>
+        ))}
+        {character && <Link href={`/character?id=${character.id}`}>Change {character.name}</Link>}
+        <Link href="/character">Add a character</Link>
+      </Dropdown>
+    </div>
+  );
+}
+
+/** A button that opens a small list. A click on anything in the list, outside it, or Escape closes it. */
+function Dropdown({ label, name, className, place, children }: { label: ReactNode; name?: string; className: string; place: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", key);
+    };
+  }, [open]);
+  return (
+    <div ref={box} className="relative">
+      <button ref={button} type="button" aria-label={name} aria-expanded={open} className={className} onClick={() => setOpen(!open)}>{label}</button>
+      {open && <div className={`dropdown ${place}`} onClick={(e) => (e.target as Element).closest("a, button") && setOpen(false)}>{children}</div>}
+    </div>
+  );
+}
+
+function Corners() {
+  return (
+    <>
+      <svg width="0" height="0" className="absolute" aria-hidden>
+        <defs>
+          <linearGradient id="bronze" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f3d98f" /><stop offset=".4" stopColor="#a67c33" /><stop offset="1" stopColor="#4a3414" /></linearGradient>
+          <g id="corner">
+            <path d="M1 1H50L57 8 50 16H27L22 22 16 27V50L8 57 1 50Z" fill="url(#bronze)" stroke="#000" strokeWidth="2" />
+            <path d="M6 6H47L50 8.5 47 11H24L11 24V47L8.5 50 6 47Z" fill="none" stroke="#2c1f0b" strokeWidth="1.5" />
+            <circle cx="14" cy="14" r="5" fill="#f3d98f" stroke="#000" strokeWidth="1.5" />
+          </g>
+        </defs>
+      </svg>
+      {["tr", "bl", "br"].map((c) => <svg key={c} className={`corner ${c}`} viewBox="0 0 58 58" aria-hidden><use href="#corner" /></svg>)}
+    </>
+  );
+}
+
+function ItemWindow({ id, onClose }: { id: number; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current!;
@@ -201,13 +271,10 @@ function Drawer({ id, onClose }: { id: number; onClose: () => void }) {
         onClose();
       }}
       onClick={(e) => e.target === ref.current && onClose()}
-      className="mt-0 mr-0 ml-auto h-dvh max-h-none w-full max-w-2xl border-l border-trim bg-ink text-text backdrop:bg-black/60"
+      className="tile m-auto max-h-[calc(100dvh-2rem)] w-[min(56rem,calc(100vw-1rem))] text-text backdrop:bg-black/70"
     >
-      <div className="min-h-full p-4">
-        <div className="mb-3 flex justify-between">
-          <Link href={`/items/${id}`} className="btn">Open full page</Link>
-          <button type="button" className="btn" onClick={onClose}>Close</button>
-        </div>
+      <div className="relative p-5 sm:p-7">
+        <button type="button" className="btn absolute top-5 right-5" onClick={onClose}>Close</button>
         <ItemDetail id={id} />
       </div>
     </dialog>

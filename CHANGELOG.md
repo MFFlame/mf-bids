@@ -2,6 +2,17 @@
 
 The newest version goes on top. The part for a version is what friends see under "What's new" in the app.
 
+## 1.6.0
+
+- A new look: MF Bids is now one window in the style of the classic game, with stone, bronze and red buttons. Prices show gold, silver and copper coins.
+- Crafting for Profit starts with the four best things to craft right now. Click any craft to open its materials, price history and where to get the recipe, right under it.
+- The best crafts are now picked by what you could earn in a day: the profit, how many sell, and how often you can make it. Crafts with a waiting time, like Mooncloth and Arcanite Bar, say so.
+- Click a column title to sort a list. Everything you need less often is behind the Filters button.
+- Class Upgrades has a character window: click a slot to see its gear, with the auction house first and bosses, quests and crafting below.
+- Point at an item to see its text from the game.
+- Your character is at the top left. Click the portrait to switch or add one. Watchlists, Scans, Settings and the auction house are under Menu.
+- Prices that more than doubled are now left out from the first day.
+
 ## 1.5.0
 
 - Setting up a character is much shorter: fill in your skill level for each profession, and the recipes from the trainer are added for you. They keep up when you raise the level.
