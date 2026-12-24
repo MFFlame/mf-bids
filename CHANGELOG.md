@@ -2,6 +2,13 @@
 
 The newest version goes on top. The part for a version is what friends see under "What's new" in the app.
 
+## 1.7.0
+
+- Find your character: type its full name and MF Bids fills in the class, level, professions, recipes and gear from Blizzard's armory. This needs a free Blizzard key (Menu, Settings). You can still fill in everything yourself.
+- Crafting for Profit then shows exactly the recipes your character knows.
+- Class Upgrades shows what you wear, and what each piece would change. It can show only gear that beats yours.
+- Your character's portrait is at the top left. MF Bids looks at the armory again every few hours while it is open.
+
 ## 1.6.0
 
 - A new look: MF Bids is now one window in the style of the classic game, with stone, bronze and red buttons. Prices show gold, silver and copper coins.

@@ -97,6 +97,21 @@ export function Shell({ children }: { children: ReactNode }) {
       setError(e.message);
     });
   }, [saveCharacters]);
+  const linked = !!people?.list.some((c) => c.armory);
+  useEffect(() => {
+    if (!linked) return;
+    // The server decides who is due. The page is not reset, so nothing typed is lost.
+    const look = () =>
+      api<{ changed: number }>("/api/armory", "PUT").then(async ({ changed: n }) => {
+        if (!n) return;
+        const { characters } = await api<{ characters: Character[] }>("/api/characters");
+        setPeople((p) => p && { ...p, list: characters });
+        changed();
+      }).catch(() => {});
+    void look();
+    const t = setInterval(look, 3600_000);
+    return () => clearInterval(t);
+  }, [linked, changed]);
   const characters = useMemo(() => people?.list ?? [], [people]);
   const character = characters.find((c) => c.id === people?.pick) ?? null;
   const hidden = isHidden(character, path);
@@ -181,7 +196,7 @@ function Portrait({ characters, character, onPick }: { characters: Character[]; 
     <>
       <span className="face">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={character ? CLASS_ICONS[character.cls] : `/api/icons/${ALL_ICON}`} alt="" />
+        <img src={character ? character.armory?.portrait ?? CLASS_ICONS[character.cls] : `/api/icons/${ALL_ICON}`} alt="" />
         {character && <span className="level" aria-label={`Level ${character.level}`}>{character.level}</span>}
       </span>
       <span className="plate">

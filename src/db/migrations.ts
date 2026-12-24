@@ -115,4 +115,8 @@ export const migrations: string[] = [
   -- {"Alchemy": 225}. Characters from version 1.4.0 have none until they are saved again.
   ALTER TABLE characters ADD COLUMN skills TEXT NOT NULL DEFAULT '{}';
   `,
+  `
+  -- JSON (see Armory in lib/characters.ts), for characters found on Blizzard's armory. Null when filled in by hand.
+  ALTER TABLE characters ADD COLUMN armory TEXT;
+  `,
 ];

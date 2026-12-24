@@ -87,6 +87,30 @@ export async function itemIcon(id: number): Promise<{ fileId: number; url: strin
   return { fileId: icon.file_data_id, url: icon.value };
 }
 
+/** One part of a character's public armory page, or null when there is no such character. */
+export async function profile(region: string, slug: string, tail = ""): Promise<unknown> {
+  if (!REGIONS.has(region)) throw new Error(`Unknown region: ${region}`);
+  const host = `${region}.api.blizzard.com`;
+  await rateLimit(host, 40);
+  const r = await fetch(`https://${host}/profile/wow/character/${encodeURIComponent(slug)}${tail}?namespace=profile-forever-${region}&locale=en_US`, {
+    headers: { Authorization: `Bearer ${await accessToken()}` },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`Blizzard answered ${r.status}.`);
+  return r.json();
+}
+
+/** A character's face as a data: address, or null. Blizzard makes it some hours after a character first shows up. */
+export async function portrait(region: string, slug: string): Promise<string | null> {
+  const media = (await profile(region, slug, "/character-media")) as { assets?: { key: string; value: string }[] } | null;
+  const url = media?.assets?.find((a) => a.key === "avatar")?.value;
+  if (!url || new URL(url).host !== "render.worldofwarcraft.com") return null;
+  const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
+  const image = r.ok && r.headers.get("content-type") === "image/jpeg" ? Buffer.from(await r.arrayBuffer()) : null;
+  return image && image.length < 40_000 ? `data:image/jpeg;base64,${image.toString("base64")}` : null;
+}
+
 /** WoW Forever groups auctions by ruleset + auction house. Stackable goods are a second list, priced per unit. */
 export const blizzard: AuctionFeed = {
   id: "blizzard",

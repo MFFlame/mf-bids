@@ -282,6 +282,58 @@ describe("characters", () => {
     for (const s of (await recipes("profession=Alchemy&skill=120")).suggestions) expect(byKey.get(s.key).skill).toBeLessThanOrEqual(120);
     expect((await call(import("@/app/api/recipes/route"), "/api/recipes?profession=Alchemy&skill=301")).status).toBe(400);
   });
+  it("fills in a character from the armory, and looks again without losing the player's choices", async () => {
+    const armory = await import("@/app/api/armory/route");
+    const find = async (name: string) => { const r = await armory.POST(new Request("http://x/api/armory", json("POST", { region: "EU", name }))); return { status: r.status, body: (await r.json()) as Any }; };
+    expect((await find("Test Person")).body.error).toMatch(/Offline/);
+
+    let level = 41;
+    const known = ["Greater Mana Potion", "Flask of the Titans", "Not In The App"];
+    const piece = (slot: string, id: number, name: string, stats: [string, number][]) => ({ item: { id }, slot: { type: slot }, name, quality: { type: "RARE" }, stats: stats.map(([type, value]) => ({ type: { type }, value })) });
+    const pages: Record<string, () => unknown> = {
+      "": () => ({ name: "Test", surname: "Person", level, character_class: { name: "Shaman" }, last_login_timestamp: level, guild: { name: "Testers" } }),
+      "/professions": () => ({ primaries: [{ profession: { name: "Alchemy" }, tiers: [{ skill_points: 300, known_recipes: known.map((name) => ({ name })) }] }, { profession: { name: "Herbalism" }, tiers: [{ skill_points: 200 }] }] }),
+      "/equipment": () => ({ equipped_items: [
+        piece("CHEST", 999999001, "Test Robe of the Sorcerer", [["INTELLECT", 9], ["CRIT_RATING", 14], ["HIT_RATING", 7], ["SPELL_POWER", 5]]), piece("SHIRT", 45, "Squire's Shirt", []), piece("FINGER_2", 999999002, "Test Ring", [["STAMINA", 3]]),
+      ] }),
+    };
+    const real = globalThis.fetch;
+    Object.assign(process.env, { MF_BIDS_OFFLINE: "0", BLIZZARD_CLIENT_ID: "test", BLIZZARD_CLIENT_SECRET: "test" });
+    globalThis.fetch = (async (u: string) => {
+      if (u.includes("oauth")) return Response.json({ access_token: "t" });
+      const tail = /character\/test-person([^?]*)\?namespace=profile-forever-eu/.exec(u)?.[1];
+      return tail !== undefined && pages[tail] ? Response.json(pages[tail]()) : new Response("{}", { status: 404 });
+    }) as typeof fetch;
+    try {
+      expect((await find("Nobody Here")).status).toBe(404);
+      expect((await find("Oneword")).status).toBe(400);
+      const { body: f } = await find("  test  PERSON ");
+      expect(f).toMatchObject({ name: "Test Person", cls: "Shaman", level: 41, professions: ["Alchemy"], skills: { Alchemy: 300 }, armory: { region: "eu", slug: "test-person", guild: "Testers", portrait: null } });
+      expect(f.armory.gear).toMatchObject([{ slot: "Chest", stats: { int: 9, crit: 1, hit: 0.7, sp: 5, heal: 5 } }, { slot: "Ring", stats: { sta: 3 } }]);
+
+      // Only the recipes from the armory count, not every trainer recipe up to 300.
+      const { body: c } = await call(list(), "/api/characters", json("POST", { ...f, upgrades: true, stats: ["int"] }));
+      const names = async () => (await margins(`character=${c.id}&ticked=1`)).map((m: Any) => m.recipe.name);
+      expect(c.recipes.map((k: string) => k.split("|")[2]).sort()).toEqual(["Flask of the Titans", "Greater Mana Potion"]);
+      const shown = await names(); // of those two, the ones with a price in the demo
+      expect(shown.length).toBeGreaterThan(0);
+      expect(shown.every((n: string) => known.includes(n))).toBe(true);
+
+      const again = async () => (await (await armory.PUT()).json()).changed;
+      expect(await again()).toBe(0); // looked a moment ago
+      const old = () => { const a = { ...f.armory, checked: 0 }; getDb().run("UPDATE characters SET armory = ?, name = 'My name' WHERE id = ?", JSON.stringify(a), c.id); };
+      old();
+      level = 43;
+      expect(await again()).toBe(1);
+      expect((await call(list(), "/api/characters")).body.characters[0]).toMatchObject({ name: "My name", level: 43, stats: ["int"], skills: { Alchemy: 300 } });
+      await call(one(), "/x", { method: "DELETE" }, c.id);
+    } finally {
+      globalThis.fetch = real;
+      process.env.MF_BIDS_OFFLINE = "1";
+      delete process.env.BLIZZARD_CLIENT_ID;
+      delete process.env.BLIZZARD_CLIENT_SECRET;
+    }
+  });
   it("refuses a bad name, class or level", async () => {
     for (const bad of [{ name: " " }, { cls: "Monk" }, { level: 61 }, { level: 0 }]) expect((await call(list(), "/api/characters", json("POST", { ...base, ...bad }))).status).toBe(400);
   });

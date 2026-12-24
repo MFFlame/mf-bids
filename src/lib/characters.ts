@@ -1,10 +1,21 @@
 import { z } from "zod";
-import { getDb } from "@/db";
+import { getDb, json } from "@/db";
 import { loadRecipes } from "./craft-data";
 import type { CraftRecipe } from "./craft";
 import { CLASS_STATS, CLASSES, MAX_SKILL, RESIST, type ClassName } from "./gear";
 import { UserError } from "./ingest";
 import { getMargins } from "./queries";
+
+const wornSchema = z.object({ slot: z.string().max(20), id: z.number().int().positive(), name: z.string().max(100), quality: z.string().max(20), iconId: z.number().int(), stats: z.record(z.string().max(20), z.number()) });
+/** A piece the character has on. */
+export type Worn = z.infer<typeof wornSchema>;
+export const armorySchema = z.object({
+  region: z.enum(["us", "eu", "kr", "tw"]), slug: z.string().min(3).max(60),
+  /** When we last looked, and when the character last logged in according to Blizzard. */
+  checked: z.number(), login: z.number().nullable(),
+  guild: z.string().max(60).nullable(), portrait: z.string().max(60_000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/).nullable(), gear: z.array(wornSchema).max(20),
+});
+export type Armory = z.infer<typeof armorySchema>;
 
 export type Character = {
   id: number; name: string; cls: ClassName; level: number; professions: string[];
@@ -16,6 +27,8 @@ export type Character = {
   skills: Record<string, number>;
   /** Keys of the other recipes this character has (see recipeKey). */
   recipes: string[];
+  /** Set when the character came from Blizzard's armory. Its recipes are then the exact list, so none are guessed from the skill level. */
+  armory: Armory | null;
 };
 
 /** Recipe ids are handed out again with every new catalog, so a character remembers this instead. */
@@ -30,12 +43,13 @@ export const characterSchema = z.object({
   stats: z.array(z.string().max(20)).max(40).default([]),
   skills: z.record(z.string().max(40), z.number().int().min(1).max(MAX_SKILL)).default({}),
   recipes: z.array(z.string().max(200)).max(5000).default([]),
+  armory: armorySchema.nullable().default(null),
 });
 type Input = z.infer<typeof characterSchema>;
 
-type Row = { id: number; name: string; class: ClassName; level: number; professions: string; upgrades: number; stats: string; skills: string; recipes: string };
+type Row = { id: number; name: string; class: ClassName; level: number; professions: string; upgrades: number; stats: string; skills: string; recipes: string; armory: string | null };
 const toCharacter = (r: Row): Character => ({
-  id: r.id, name: r.name, cls: r.class, level: r.level, professions: JSON.parse(r.professions), upgrades: !!r.upgrades, stats: JSON.parse(r.stats), skills: JSON.parse(r.skills), recipes: JSON.parse(r.recipes),
+  id: r.id, name: r.name, cls: r.class, level: r.level, professions: JSON.parse(r.professions), upgrades: !!r.upgrades, stats: JSON.parse(r.stats), skills: JSON.parse(r.skills), recipes: JSON.parse(r.recipes), armory: json<Armory>(r.armory) ?? null,
 });
 
 export const listCharacters = () => getDb().all<Row>("SELECT * FROM characters ORDER BY lower(name), id").map(toCharacter);
@@ -54,17 +68,17 @@ function values(c: Input) {
   const recipes = [...new Set(known.filter((r) => professions.includes(r.profession)).map(recipeKey))].filter((k) => wanted.has(k));
   const stats = [...CLASS_STATS[c.cls], ...RESIST].filter((s) => c.stats.includes(s));
   const skills = Object.fromEntries(professions.flatMap((p) => (c.skills[p] ? [[p, c.skills[p]]] : [])));
-  return [c.name, c.cls, c.level, JSON.stringify(professions), c.upgrades, JSON.stringify(stats), JSON.stringify(skills), JSON.stringify(recipes)] as const;
+  return [c.name, c.cls, c.level, JSON.stringify(professions), c.upgrades, JSON.stringify(stats), JSON.stringify(skills), JSON.stringify(recipes), c.armory && JSON.stringify(c.armory)] as const;
 }
 
 export function addCharacter(c: Input): Character {
-  const { lastInsertRowid } = getDb().run("INSERT INTO characters (name, class, level, professions, upgrades, stats, skills, recipes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", ...values(c));
+  const { lastInsertRowid } = getDb().run("INSERT INTO characters (name, class, level, professions, upgrades, stats, skills, recipes, armory) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", ...values(c));
   return getCharacter(Number(lastInsertRowid));
 }
 
 export function changeCharacter(id: number, c: Input): Character {
   getCharacter(id);
-  getDb().run("UPDATE characters SET name = ?, class = ?, level = ?, professions = ?, upgrades = ?, stats = ?, skills = ?, recipes = ? WHERE id = ?", ...values(c), id);
+  getDb().run("UPDATE characters SET name = ?, class = ?, level = ?, professions = ?, upgrades = ?, stats = ?, skills = ?, recipes = ?, armory = ? WHERE id = ?", ...values(c), id);
   return getCharacter(id);
 }
 
@@ -80,6 +94,7 @@ export function recipeFilter(c: Character, onlyKnown: boolean): (r: CraftRecipe)
   return (r) => {
     if (!c.professions.includes(r.profession)) return false;
     if (!onlyKnown || ticked.has(recipeKey(r))) return true;
+    if (c.armory) return false;
     const skill = c.skills[r.profession];
     return skill ? canLearn(r, skill) : !some.has(r.profession);
   };
