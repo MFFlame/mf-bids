@@ -1,11 +1,14 @@
-import { cpSync, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { assets } from "@/db";
 import { UserError } from "./ingest";
 import { getSettings } from "./settings";
 
 const GAME = "_forever_";
-const ADDON = "ForeverScanner";
+const ADDON = "MFBids";
+/** What the addon was called before version 2, and the files it had. */
+const OLD_ADDON = "ForeverScanner";
+const OLD_FILES = ["ForeverScanner.toc", "ForeverScanner.lua"];
 
 const isDir = (p: string) => {
   try {
@@ -70,18 +73,27 @@ const version = (folder: string) => {
   }
 };
 const bundled = () => assets("addon", ADDON);
-const installed = (game: string) => path.join(game, "Interface", "AddOns", ADDON);
+export const addonFolder = (game: string) => path.join(game, "Interface", "AddOns", ADDON);
 
 export function addonStatus(game: string | null) {
-  return { installed: game ? version(installed(game)) : null, available: version(bundled()) };
+  return { installed: game ? version(addonFolder(game)) : null, available: version(bundled()) };
 }
 
-/** Copies the scanner addon into the game. Only on the player's click. */
+/** The old addon would show a second scan button. Only its own files go; its saved scans stay. */
+function removeOldAddon(game: string) {
+  const old = path.join(game, "Interface", "AddOns", OLD_ADDON);
+  if (!isDir(old)) return;
+  for (const f of OLD_FILES) rmSync(path.join(old, f), { force: true });
+  if (!readdirSync(old).length) rmdirSync(old);
+}
+
+/** Copies the addon into the game. Only on the player's click. */
 export function installAddon() {
   const game = gameFolder();
   if (!game) throw new UserError("WoW Forever was not found. Choose its folder first.");
   try {
-    cpSync(bundled(), installed(game), { recursive: true });
+    cpSync(bundled(), addonFolder(game), { recursive: true });
+    removeOldAddon(game);
   } catch (e) {
     throw new UserError(`Windows did not allow the copy (${(e as NodeJS.ErrnoException).code ?? "error"}). Close the game and try again.`);
   }

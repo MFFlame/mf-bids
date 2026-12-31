@@ -18,7 +18,7 @@ All of these are done.
 | 2. Old data | Version 0.1's data moved over; `data/pg` is only read | `scripts/migrate-from-0.1.ts` |
 | 3. History | Every scan stores the craft cost, craft profit and flip profit. Daily low, high and averages are kept for good | `src/lib/ingest.ts`, `src/lib/queries.ts` |
 | 4. Costs | 5% cut (15% on the neutral auction house) and lost deposits | `src/lib/metrics.ts`, `src/lib/craft.ts` |
-| 5. Scans from the game | The ForeverScanner addon, and a watcher that reads its file | `addon/`, `src/lib/watcher.ts`, `src/lib/adapters/addons.ts` |
+| 5. Scans from the game | The MF Bids addon (first called ForeverScanner), and a watcher that reads its file | `addon/`, `src/lib/watcher.ts`, `src/lib/adapters/addons.ts` |
 | 6. Window | Electron starts the server on this PC only and shows it | `electron/`, `scripts/prepare-desktop.mjs`, `electron-builder.yml` |
 | 7. Updates | Check at start and by button, notes, one click to install | `electron/updater.mjs`, `src/components/updates.tsx` |
 | 8. Releases | A tag builds, signs and publishes | `.github/workflows/release.yml` |

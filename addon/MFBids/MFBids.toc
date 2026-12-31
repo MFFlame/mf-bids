@@ -1,0 +1,19 @@
+## Interface: 16001
+## Title: MF Bids
+## Notes: Auction house prices on tooltips, item search and crafting profit. Scans only when you click.
+## Author: MFFlame
+## Version: 2.0.0
+## IconTexture: Interface\AddOns\MFBids\Logo
+## SavedVariables: MFBidsDB
+## SavedVariablesPerCharacter: MFBidsChar
+## AddonCompartmentFunc: MFBids_OnCompartmentClick
+
+AppData.lua
+Catalog.lua
+Core.lua
+Prices.lua
+Crafting.lua
+Scan.lua
+Tooltip.lua
+Window.lua
+Minimap.lua

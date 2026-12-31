@@ -48,7 +48,7 @@ export default function SettingsPage() {
       <h1 className="heading text-[21px]">Settings</h1>
       <Panel title="Updates"><CheckForUpdates /></Panel>
       <div className="grid items-start gap-x-10 gap-y-6 md:grid-cols-2">
-        <Panel title="Prices from the game" note="With the ForeverScanner addon. No Blizzard key needed">
+        <Panel title="Prices from the game" note="With the MF Bids addon. No Blizzard key needed">
           <p className={watcher.folder ? "" : "text-bad"}>{watcher.folder ? <>WoW Forever: <span className="break-all">{watcher.folder}</span></> : "WoW Forever was not found. Choose the folder named World of Warcraft."}</p>
           <div className="mt-3 flex flex-wrap items-end gap-3">
             <PathInput button={watcher.folder ? "Change folder" : "Choose folder"} hint="C:\Program Files (x86)\World of Warcraft" pick={desktop?.chooseFolder} disabled={!!busy} onPath={(wowPath) => save("game", { wowPath }, "Folder saved.")} />
@@ -60,8 +60,9 @@ export default function SettingsPage() {
           {note("game")}
           <ol className="mt-3 list-decimal space-y-1 pl-5 text-soft">
             <li>Open the auction house in the game.</li>
-            <li>Click <b>Scan for MF Bids</b> above the window. It takes about a minute, and works once every 15 minutes.</li>
+            <li>Click <b>Scan</b> above the window. It takes about a minute, and works once every 15 minutes.</li>
             <li>Type <b>/reload</b>. The new prices show up here within seconds.</li>
+            <li>In the game, type <b>/mfbids</b> to search items and see what to craft. Tooltips show prices too.</li>
           </ol>
           {!!watcher.files.length && (
             <ul className="mt-3 space-y-1 text-xs">

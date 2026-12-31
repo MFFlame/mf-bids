@@ -42,7 +42,7 @@ export const POST = route(async (req: Request) => {
     o = rest;
   }
   const house = await houseOr(o.house);
-  if (/^\s*(ForeverScannerDB|AUCTIONATOR_|TradeSkillMasterDB)/m.test(text.slice(0, 5000)) || /(ForeverScanner|Auctionator|TradeSkillMaster)\.lua$/i.test(fileName ?? "")) {
+  if (/^\s*(MFBidsDB|ForeverScannerDB|AUCTIONATOR_|TradeSkillMasterDB)/m.test(text.slice(0, 5000)) || /(MFBids|ForeverScanner|Auctionator|TradeSkillMaster)\.lua$/i.test(fileName ?? "")) {
     let scans: AddonScan[];
     try {
       scans = readAddonFile(fileName ?? "The file", text, toDate(o.takenAt) ?? new Date());

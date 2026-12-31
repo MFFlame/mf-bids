@@ -15,14 +15,15 @@ export type AddonScan = {
 };
 
 /** The files worth watching in a SavedVariables folder. */
-export const ADDON_FILES = ["ForeverScanner.lua", "Auctionator.lua", "TradeSkillMaster.lua"];
+export const ADDON_FILES = ["MFBids.lua", "ForeverScanner.lua", "Auctionator.lua", "TradeSkillMaster.lua"];
 export const RULESETS: Record<string, string> = { PvE: "Normal ruleset", PvP: "PvP ruleset", RP: "RP ruleset", RPPvP: "RP PvP ruleset", HC: "Hardcore ruleset" };
 
 const isTable = (v: LuaValue | undefined): v is LuaTable => v instanceof Map;
 const empty = (): AuctionData => ({ listings: [], summaries: [], named: [], skipped: 0 });
 
+/** The MF Bids addon, called ForeverScanner before version 2. Scans from both are saved as "forever-scanner". */
 function foreverScanner(vars: Record<string, LuaValue>): AddonScan[] {
-  const db = vars.ForeverScannerDB;
+  const db = vars.MFBidsDB ?? vars.ForeverScannerDB;
   const scans = isTable(db) ? db.get("scans") : undefined;
   if (!isTable(scans)) return [];
   return [...scans.values()].filter(isTable).flatMap((s): AddonScan[] => {
@@ -133,7 +134,7 @@ function tsm(vars: Record<string, LuaValue>): AddonScan[] {
 /** Finds the scans in an addon's file. `bytes` must hold one character per byte (latin1), because packed data is not text. */
 export function readAddonFile(name: string, bytes: string, modified: Date): AddonScan[] {
   const vars = parseLua(bytes);
-  if ("ForeverScannerDB" in vars) return foreverScanner(vars);
+  if ("MFBidsDB" in vars || "ForeverScannerDB" in vars) return foreverScanner(vars);
   if ("AUCTIONATOR_PRICE_DATABASE" in vars) return auctionator(vars, modified);
   if ("TradeSkillMasterDB" in vars) return tsm(vars);
   throw new Error(`${name} is not a scan file MF Bids knows.`);

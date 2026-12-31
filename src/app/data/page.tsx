@@ -5,7 +5,7 @@ import { api, Check, Panel, Select, Status, useApi } from "@/components/ui";
 
 type Snap = { id: number; takenAt: string; source: string; listings: number; itemCount: number; complete: boolean };
 type Result = { items: number; skipped: number; unknownNames: string[] };
-const FROM: Record<string, string> = { blizzard: "Blizzard", mock: "Made up", sample: "Made up", "crafting-profit": "Crafting Profit", "upload-csv": "CSV file", "upload-json": "JSON file", "upload-lua": "Addon file", "forever-scanner": "ForeverScanner addon", auctionator: "Auctionator", tsm: "TradeSkillMaster" };
+const FROM: Record<string, string> = { blizzard: "Blizzard", mock: "Made up", sample: "Made up", "crafting-profit": "Crafting Profit", "upload-csv": "CSV file", "upload-json": "JSON file", "upload-lua": "Addon file", "forever-scanner": "MF Bids addon", auctionator: "Auctionator", tsm: "TradeSkillMaster" };
 
 export default function Data() {
   const { house, changed } = useApp();

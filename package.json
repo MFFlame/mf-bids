@@ -1,7 +1,7 @@
 {
   "name": "mf-bids",
   "productName": "MF Bids",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Auction house prices, history and crafting profit for World of Warcraft Forever",
   "author": "MFFlame",
   "private": true,
@@ -15,6 +15,7 @@
     "build": "next build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "addon:catalog": "tsx scripts/addon-catalog.ts",
     "migrate:v0.1": "tsx scripts/migrate-from-0.1.ts",
     "desktop": "npm run build && node scripts/prepare-desktop.mjs && electron .",
     "dist": "npm run build && node scripts/prepare-desktop.mjs && electron-builder --win --publish never"

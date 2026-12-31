@@ -1,8 +1,6 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-// @ts-expect-error fengari has no types
-import fengari from "fengari";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { closeDb, getDb, openDb } from "@/db";
 import { readAddonFile } from "@/lib/adapters/addons";
@@ -13,6 +11,7 @@ import { MAIN_HOUSE, seedCatalog } from "@/lib/seed";
 import { depositRates, setValue } from "@/lib/settings";
 import { checkFiles, startWatcher, stopWatcher, watcherStatus } from "@/lib/watcher";
 import { addonStatus, installAddon } from "@/lib/wow-folder";
+import { playGame as play } from "./play-game";
 
 process.env.MF_BIDS_OFFLINE = "1";
 const tmp = mkdtempSync(path.join(os.tmpdir(), "mfbids-"));
@@ -20,70 +19,10 @@ const game = path.join(tmp, "World of Warcraft", "_forever_");
 const saved = path.join(game, "WTF", "Account", "TEST#1", "SavedVariables");
 const NOW = Math.floor(Date.now() / 1000) - 600;
 
-/** A tiny stand-in for the game: just the parts of its API the addon calls, then the addon itself, then what the game would write to disk. */
-function playGame(o: { rows: string; script: string; zone?: string }): { saved: string; said: string } {
-  const { lua, lauxlib, lualib, to_luastring, to_jsstring } = fengari;
-  const L = lauxlib.luaL_newstate();
-  lualib.luaL_openlibs(L);
-  const source = `
-    local clock, now, said, handlers, clicks = 0, ${NOW}, {}, {}, 0
-    function print(t) said[#said + 1] = t end
-    function time() return now + math.floor(clock) end
-    function GetTime() return clock end
-    function GetCurrentRegion() return 3 end
-    function GetZoneText() return "${o.zone ?? "Orgrimmar"}" end
-    function GetSubZoneText() return "" end
-    function UnitFactionGroup() return "Horde", "Horde" end
-    Enum = { GameRule = { PvPRuleset = 1, RPRuleset = 2, HardcoreRuleset = 3 }, ItemCommodityStatus = { Commodity = 2 } }
-    C_GameRules = { IsGameRuleActive = function() return false end }
-    C_Item = { GetItemInfo = function(id) return "x", nil, 1, 1, 1, "", "", 20, "", 1, id == 2589 and 100 or nil end }
-    SlashCmdList = {}
-    AuctionHouseFrame = {}
-    local function object()
-      local f = { scripts = {}, events = {} }
-      f.SetScript = function(_, k, fn) f.scripts[k] = fn end
-      f.RegisterEvent = function(_, e) f.events[e] = true end
-      f.UnregisterEvent = function(_, e) f.events[e] = nil end
-      f.SetText, f.SetSize, f.SetPoint = function() end, function() end, function() end
-      handlers[#handlers + 1] = f
-      return f
-    end
-    function CreateFrame() return object() end
-    function fire(e, a) for _, f in ipairs(handlers) do if f.events[e] and f.scripts.OnEvent then f.scripts.OnEvent(f, e, a) end end end
-    function run(seconds) for _ = 1, seconds * 10 do clock = clock + 0.1; for _, f in ipairs(handlers) do if f.scripts.OnUpdate then f.scripts.OnUpdate(f, 0.1) end end end end
-    function click() for _, f in ipairs(handlers) do if f.scripts.OnClick then f.scripts.OnClick(f) end end end
-    asked = 0
-    rows = ${o.rows}
-    C_AuctionHouse = {
-      ReplicateItems = function() asked = asked + 1 end,
-      GetNumReplicateItems = function() return #rows end,
-      GetReplicateItemInfo = function(i) local r = rows[i + 1]; return "x", 1, r[2], 1, true, 1, "", 0, 0, r[3], 0, false, "", "", "", 0, r[1], true end,
-      GetItemCommodityStatus = function() return 2 end,
-      CalculateCommodityDeposit = function(_, d, n) return 100 * n * ({ 0.1, 0.2, 0.4 })[d] end,
-    }
-    ${readFileSync("addon/ForeverScanner/ForeverScanner.lua", "utf8")}
-    fire("ADDON_LOADED", "ForeverScanner")
-    ${o.script}
-    local out = {}
-    local function write(v, pad)
-      if type(v) == "table" then
-        out[#out + 1] = "{\\n"
-        for k, x in pairs(v) do
-          out[#out + 1] = "[" .. (type(k) == "string" and ('"' .. k .. '"') or tostring(k)) .. "] = "
-          write(x)
-          out[#out + 1] = ",\\n"
-        end
-        out[#out + 1] = "}"
-      else out[#out + 1] = type(v) == "string" and ('"' .. v .. '"') or tostring(v) end
-    end
-    write(ForeverScannerDB)
-    return "\\nForeverScannerDB = " .. table.concat(out) .. "\\n", table.concat(said, "\\n")`;
-  if (lauxlib.luaL_dostring(L, to_luastring(source))) throw new Error(to_jsstring(lua.lua_tostring(L, -1)));
-  return { saved: to_jsstring(lua.lua_tostring(L, -2)), said: to_jsstring(lua.lua_tostring(L, -1)) };
-}
+const playGame = (o: { rows: string; script: string; zone?: string }) => play({ now: NOW, ...o });
 
 const ROWS = "{ { 2589, 20, 1100 }, { 2589, 10, 550 }, { 2589, 1, 90 }, { 12640, 1, 5000000 }, { 2592, 5, 0 } }";
-const SCAN = 'fire("AUCTION_HOUSE_SHOW"); click(); fire("REPLICATE_ITEM_LIST_UPDATE"); run(10)';
+const SCAN = 'fire("AUCTION_HOUSE_SHOW"); click("Scan"); fire("REPLICATE_ITEM_LIST_UPDATE"); run(10)';
 
 /** Packs values the way Auctionator's saved file does. */
 function cbor(v: unknown): string {
@@ -108,11 +47,11 @@ afterAll(() => {
   rmSync(tmp, { recursive: true, force: true });
 });
 
-describe("the ForeverScanner addon", () => {
+describe("scanning with the addon", () => {
   it("scans on a click, adds equal prices together and measures the deposit", () => {
     const { saved: file, said } = playGame({ rows: ROWS, script: SCAN });
-    expect(said).toContain("saved 2 items from 5 auctions");
-    const [s] = readAddonFile("ForeverScanner.lua", file, new Date());
+    expect(said).toContain("saved prices for 2 items from 5 auctions");
+    const [s] = readAddonFile("MFBids.lua", file, new Date());
     expect(s).toMatchObject({ region: "EU", realm: "Normal ruleset", faction: "Horde", complete: true, deposits: [0.1, 0.2, 0.4] });
     expect(s.data.listings.toSorted((a, b) => b.itemId - a.itemId || a.unitPrice - b.unitPrice)).toEqual([
       { itemId: 12640, unitPrice: 5000000, quantity: 1, count: 1 }, { itemId: 2589, unitPrice: 55, quantity: 30, count: 2 }, { itemId: 2589, unitPrice: 90, quantity: 1, count: 1 },
@@ -120,18 +59,18 @@ describe("the ForeverScanner addon", () => {
   });
   it("does nothing by itself, asks the game once per 15 minutes, and saves nothing from a broken scan", () => {
     const idle = playGame({ rows: ROWS, script: 'fire("AUCTION_HOUSE_SHOW"); run(60); if asked > 0 then error("scanned alone") end' });
-    expect(readAddonFile("ForeverScanner.lua", idle.saved, new Date())).toEqual([]);
-    const twice = playGame({ rows: ROWS, script: `${SCAN}; click(); if asked ~= 1 then error("asked twice") end; run(900); click(); if asked ~= 2 then error("not asked again") end` });
+    expect(readAddonFile("MFBids.lua", idle.saved, new Date())).toEqual([]);
+    const twice = playGame({ rows: ROWS, script: `${SCAN}; click("Scan"); if asked ~= 1 then error("asked twice") end; run(900); click("Scan"); if asked ~= 2 then error("not asked again") end` });
     expect(twice.said).toContain("one full scan every 15 minutes");
-    const closed = playGame({ rows: ROWS, script: 'fire("AUCTION_HOUSE_SHOW"); click(); fire("AUCTION_HOUSE_CLOSED"); fire("REPLICATE_ITEM_LIST_UPDATE"); run(10)' });
-    expect(readAddonFile("ForeverScanner.lua", closed.saved, new Date())).toEqual([]);
-    expect(playGame({ rows: "{}", script: `fire("AUCTION_HOUSE_SHOW"); click(); fire("REPLICATE_ITEM_LIST_UPDATE"); run(20)` }).said).toContain("sent no auctions");
-    expect(playGame({ rows: ROWS, script: 'fire("AUCTION_HOUSE_SHOW"); click(); run(70)' }).said).toContain("did not answer");
-    expect(playGame({ rows: ROWS, script: "click(); SlashCmdList.FOREVERSCANNER()" }).said).toContain("open the auction house first");
+    const closed = playGame({ rows: ROWS, script: 'fire("AUCTION_HOUSE_SHOW"); click("Scan"); fire("AUCTION_HOUSE_CLOSED"); fire("REPLICATE_ITEM_LIST_UPDATE"); run(10)' });
+    expect(readAddonFile("MFBids.lua", closed.saved, new Date())).toEqual([]);
+    expect(playGame({ rows: "{}", script: `fire("AUCTION_HOUSE_SHOW"); click("Scan"); fire("REPLICATE_ITEM_LIST_UPDATE"); run(20)` }).said).toContain("sent no auctions");
+    expect(playGame({ rows: ROWS, script: 'fire("AUCTION_HOUSE_SHOW"); click("Scan"); run(70)' }).said).toContain("did not answer");
+    expect(playGame({ rows: ROWS, script: 'SlashCmdList.MFBIDSSCAN()' }).said).toContain("open the auction house first");
   });
   it("reads big lists over several frames and knows the neutral auction house", () => {
     const big = playGame({ rows: "(function() local t = {} for i = 1, 3001 do t[i] = { 2589, 1, i } end return t end)()", script: SCAN, zone: "Gadgetzan" });
-    const [s] = readAddonFile("ForeverScanner.lua", big.saved, new Date());
+    const [s] = readAddonFile("MFBids.lua", big.saved, new Date());
     expect(s.faction).toBe("Neutral");
     expect(s.data.listings).toHaveLength(3001);
   });
@@ -162,17 +101,21 @@ describe("other addons", () => {
 });
 
 describe("watching the game folder", () => {
-  const file = path.join(saved, "ForeverScanner.lua");
+  const file = path.join(saved, "MFBids.lua");
   const past = new Date(Date.now() - 5000);
-  it("installs the addon on request", () => {
-    expect(addonStatus(game)).toEqual({ installed: null, available: "1.0.0" });
-    expect(installAddon().installed).toBe("1.0.0");
+  it("installs the addon on request, in place of the old one", () => {
+    const old = path.join(game, "Interface", "AddOns", "ForeverScanner");
+    mkdirSync(old, { recursive: true });
+    for (const f of ["ForeverScanner.toc", "ForeverScanner.lua"]) writeFileSync(path.join(old, f), "old");
+    expect(addonStatus(game)).toEqual({ installed: null, available: "2.0.0" });
+    expect(installAddon().installed).toBe("2.0.0");
+    expect(existsSync(old)).toBe(false);
   });
   it("saves a new scan, prices, deposits and craft profit, and skips a file it has read", async () => {
     writeFileSync(file, playGame({ rows: ROWS, script: SCAN }).saved);
     utimesSync(file, past, past);
     await checkFiles();
-    expect(watcherStatus().files[0]).toMatchObject({ name: "ForeverScanner.lua", ok: true, result: "Saved prices for 2 items" });
+    expect(watcherStatus().files[0]).toMatchObject({ name: "MFBids.lua", ok: true, result: "Saved prices for 2 items" });
     expect(depositRates()).toEqual({ rates: [0.1, 0.2, 0.4], measured: true });
     const r = await searchItems({ house: MAIN_HOUSE, listed: true });
     expect(r.items.map((i) => [i.id, i.price!.minBuyout, i.price!.quantity]).sort()).toEqual([[12640, 5000000, 1], [2589, 55, 31]]);
@@ -187,7 +130,7 @@ describe("watching the game folder", () => {
   it("notices a change by itself within seconds, and reports a damaged file without stopping", async () => {
     startWatcher();
     await checkFiles();
-    writeFileSync(file, "ForeverScannerDB = { 1, 2");
+    writeFileSync(file, "MFBidsDB = { 1, 2");
     for (let i = 0; i < 80 && watcherStatus().files[0].ok; i++) await new Promise((r) => setTimeout(r, 100));
     expect(watcherStatus().files[0]).toMatchObject({ ok: false, result: expect.stringContaining("could not be read") });
     expect(watcherStatus().watching).toBe(1);

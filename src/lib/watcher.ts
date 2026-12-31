@@ -3,6 +3,7 @@ import { existsSync, statSync, watch, type FSWatcher } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { getDb } from "@/db";
+import { writeAddonPrices } from "./addon-prices";
 import { ADDON_FILES, readAddonFile, RULESETS, type AddonScan } from "./adapters/addons";
 import { findOrAddHouse } from "./houses";
 import { ingest, refreshHouse, UserError } from "./ingest";
@@ -91,6 +92,12 @@ export async function checkFiles(): Promise<void> {
           }
           await readSavedFile(file, gameRegion(game!)).catch((e: Error) => console.warn(`${name}: ${e.message}`));
         }
+      // Also picks up the hourly prices, because this runs every 30 seconds.
+      try {
+        writeAddonPrices();
+      } catch (e) {
+        console.warn(`Prices for the addon: ${(e as Error).message}`);
+      }
     } while (st.again);
   })().finally(() => (st.busy = undefined));
   return st.busy;

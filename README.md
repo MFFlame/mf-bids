@@ -7,8 +7,20 @@ Auction house prices, price history, item sources and crafting profit for World 
 1. Download **MF-Bids-Setup** from the [newest release](https://github.com/MFFlame/mf-bids/releases/latest) and open it.
 2. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**. It says that because the app has no paid certificate.
 3. Open **Settings** in the app and choose where prices come from. You can use both:
-   - **From the game:** click **Install the addon**, and restart WoW. At the auction house, click **Scan for MF Bids**, wait until it says it saved, and type `/reload`.
+   - **From the game:** click **Install the addon**, and restart WoW. At the auction house, click **Scan**, wait until it says it saved, and type `/reload`.
    - **From Blizzard:** add a free Blizzard key. Prices then arrive every hour while the app is open.
+
+### The addon in the game
+
+The addon also works on its own, without the app and without a Blizzard key.
+
+- **Tooltips** show the market price, the cheapest one, the 7-day average, and whether it is a deal.
+- `/mfbids` opens the window: search items, or see which crafts make a profit. `/mfbids linen` searches at once, `/mfbids craft` opens crafting.
+- Open your profession window once, and **Only what I know** shows just your own recipes.
+- The **minimap button** opens the window anywhere, with the prices of your last scan. Drag it to move it; `/mfbids minimap` hides it.
+- **Scan** above the auction house, or `/fscan`, gets new prices.
+
+With the app installed, the addon also gets the app's prices and longer history, at every `/reload` or login.
 
 New versions show up in a bar at the top of the app. **Download & Restart** does the rest. Your prices and watchlists stay.
 
@@ -28,7 +40,7 @@ You need [Node.js](https://nodejs.org) 24 or newer.
 
 ```
 electron/            the window, updates and the bridge to the page
-addon/ForeverScanner the game addon
+addon/MFBids         the game addon; Catalog.lua is made by `npm run addon:catalog`
 data/                the bundled items, recipes, icons and demo prices
 scripts/             packing, release notes, moving data from version 0.1
 tools/catalog/       rebuilds the item catalog (needs Python): collect.py gets the data, skills.py the recipe skill levels, export.py writes the files
@@ -64,7 +76,7 @@ All of them take `house` (an auction house's id). Money is always in copper.
 
 - **CSV:** the first line names the columns, for example `item_id,unit_price,quantity`. `name` works instead of `item_id`, and prices can be copper or `12g 50s`.
 - **JSON:** a list of rows with the same names, or Blizzard's own auction format.
-- **Lua:** an addon's SavedVariables file: ForeverScanner, Auctionator, or any other that stores prices as readable tables. The file is only read, never run.
+- **Lua:** an addon's SavedVariables file: MFBids, Auctionator, or any other that stores prices as readable tables. The file is only read, never run.
 
 Tick "whole auction house" only for full scans: items missing from it then count as not for sale.
 
@@ -97,9 +109,13 @@ Every scan is kept for 8 days, then one per 6 hours up to 35 days, then each day
 - With no internet, or with `MF_BIDS_OFFLINE=1`, everything runs on saved data.
 
 **The addon**
-- ForeverScanner uses the game's own full scan, only when you click its button or type `/fscan`. The game allows one per account every 15 minutes, shared with other addons.
+- It uses the game's own full scan, only when you click its button or type `/fscan`. The game allows one per account every 15 minutes, shared with other addons.
 - The game writes addon data to disk only on `/reload` or logout, so the app cannot see a scan before that.
-- The addon was tested in a simulation of the game's functions, not yet in the game itself.
+- The app writes its prices to `AppData.lua` in the addon's folder. That file holds prices only, never a key.
+- Without the app, averages come from your own scans of the last 14 days, and a deal needs scans on 4 different days.
+- Item names are in English, so searching needs English words.
+- Before version 2 the addon was called ForeverScanner. Installing the new one removes it; its saved scans are still read.
+- The addon loads and learns recipes in the real game. Its full scan has only been tested in a simulation of the game's functions.
 - Other players report that a full scan can miss some stackable goods.
 - Auctionator is read too, but it only stores the cheapest price, so it is skipped when a fuller scan is close in time.
 - TradeSkillMaster no longer saves its scans in its file. Files from old versions are read.

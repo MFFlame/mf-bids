@@ -2,6 +2,15 @@
 
 The newest version goes on top. The part for a version is what friends see under "What's new" in the app.
 
+## 1.8.0
+
+- MF Bids is now in the game too. Tooltips show market prices, 7-day averages and deals.
+- Type /mfbids in the game to search items and see which crafts make a profit, with materials and where things come from.
+- A minimap button opens MF Bids anywhere, so you can check prices away from the auction house.
+- Open your profession window once, and the addon can show only the recipes you know.
+- The addon needs no Blizzard key and also works without the app. With the app, it gets the app's prices at every /reload.
+- To get it: Menu, Settings, Install the addon, then restart WoW. It replaces the old ForeverScanner addon.
+
 ## 1.7.0
 
 - Find your character: type its full name and MF Bids fills in the class, level, professions, recipes and gear from Blizzard's armory. This needs a free Blizzard key (Menu, Settings). You can still fill in everything yourself.
